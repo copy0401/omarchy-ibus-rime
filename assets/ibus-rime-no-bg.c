@@ -1,8 +1,17 @@
-/* Replace ibus-rime's hard-coded 0xd4d4d4 background on the auxiliary
- * (preedit) text with the candidate card color of the active theme.
- * The card color is written to:
- *   $HOME/.local/share/themes/Omarchy-IBus/preedit-bg
- * by assets/update-ibus-theme.py. Only affects ibus-engine-rime.
+/* Replace ibus-rime's hard-coded preedit/candidate colours with colours from
+ * the active Omarchy theme so the composition stays readable on both light
+ * and dark candidate cards.
+ *
+ * ibus-rime 1.6.1 hard-codes (see rime_settings.h):
+ *   RIME_COLOR_LIGHT  0xd4d4d4  preedit/aux background
+ *   RIME_COLOR_DARK   0x606060  candidate comment foreground
+ *   RIME_COLOR_BLACK  0x000000  preedit/aux foreground (on the light bg)
+ *
+ * The theme generator (assets/update-ibus-theme.py) writes:
+ *   $HOME/.local/share/themes/Omarchy-IBus/preedit-bg  card background hex
+ *   $HOME/.local/share/themes/Omarchy-IBus/preedit-fg  readable text hex
+ * The engine binary only replaces the exact constants above, so the selected
+ * candidate highlight (set elsewhere) is left untouched.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -14,6 +23,9 @@
 typedef unsigned int guint;
 typedef void *gpointer;
 typedef gpointer (*attr_background_new_fn)(guint color,
+                                           guint start_index,
+                                           guint end_index);
+typedef gpointer (*attr_foreground_new_fn)(guint color,
                                            guint start_index,
                                            guint end_index);
 
@@ -29,7 +41,7 @@ static int is_rime_engine(void) {
     return cached;
 }
 
-static guint theme_card_color(void) {
+static guint read_hex_file(const char *filename, guint fallback) {
     const char *home = getenv("HOME");
     char path[1024];
     char buf[32];
@@ -37,14 +49,14 @@ static guint theme_card_color(void) {
     FILE *f = NULL;
 
     if (!home)
-        return 0x00fafbfc;
+        return fallback;
     if (snprintf(path, sizeof(path),
-                 "%s/.local/share/themes/Omarchy-IBus/preedit-bg",
-                 home) >= (int)sizeof(path))
-        return 0x00fafbfc;
+                 "%s/.local/share/themes/Omarchy-IBus/%s",
+                 home, filename) >= (int)sizeof(path))
+        return fallback;
     f = fopen(path, "r");
     if (!f)
-        return 0x00fafbfc;
+        return fallback;
     if (fgets(buf, sizeof(buf), f)) {
         char *end = NULL;
         if (buf[0] == '#')
@@ -52,22 +64,43 @@ static guint theme_card_color(void) {
         else
             value = strtoul(buf, &end, 16);
         if (!end || end == buf || value > 0xffffff)
-            value = 0x00fafbfc;
+            value = fallback;
     } else {
-        value = 0x00fafbfc;
+        value = fallback;
     }
     fclose(f);
     return (guint)value;
 }
 
+static guint theme_card_color(void) {
+    return read_hex_file("preedit-bg", 0x00fafbfc);
+}
+
+static guint theme_text_color(void) {
+    return read_hex_file("preedit-fg", 0x00000000);
+}
+
 gpointer ibus_attr_background_new(guint color,
-                                   guint start_index,
-                                   guint end_index) {
+                                  guint start_index,
+                                  guint end_index) {
     static attr_background_new_fn real = 0;
     if (!real)
         real = (attr_background_new_fn)dlsym(RTLD_NEXT,
                                              "ibus_attr_background_new");
     if (is_rime_engine() && color == 0x00d4d4d4)
         color = theme_card_color();
+    return real(color, start_index, end_index);
+}
+
+gpointer ibus_attr_foreground_new(guint color,
+                                  guint start_index,
+                                  guint end_index) {
+    static attr_foreground_new_fn real = 0;
+    if (!real)
+        real = (attr_foreground_new_fn)dlsym(RTLD_NEXT,
+                                             "ibus_attr_foreground_new");
+    if (is_rime_engine() &&
+        (color == 0x00000000 || color == 0x00606060))
+        color = theme_text_color();
     return real(color, start_index, end_index);
 }

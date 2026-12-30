@@ -111,7 +111,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
 - `~/.local/lib/ibus-*.so`、`~/.local/bin/ibus`、`~/.local/bin/ibus-setup` 和 `~/.local/bin/ibus-rime-ctl`。
 - Hyprland autostart、窗口规则、`Super+I` 绑定，以及 uwsm 输入法环境设置。
 - 权限允许时写入 `/etc/environment.d/99-ibus.conf`；若无法写入，安装程序会警告，但仍保留用户会话设置。
-- `~/.local/share/themes/Omarchy-IBus/` 和主题切换 hook。换主题时 hook 会重新生成 GTK3 主题，且只在实际颜色变更时才重启 IBus。
+- `~/.local/share/themes/Omarchy-IBus/` 和主题切换 hook。换主题时 hook 会重新生成 GTK3 主题，且只在实际颜色变更时才重启 IBus。bar helper 也会监听当前主题的 `colors.toml`，主题变更后约一秒内重启 IBus，无需等 Omarchy 较慢的应用 retint hook。
 - `~/.config/ibus/rime/ibus_rime.custom.yaml`，用于设置竖向候选列表。
 
 安装程序不会移除 `~/.config/ibus/rime/` 或用户词库。默认会移除 fcitx5 软件包，但保留 `librime` 和 `librime-data`。

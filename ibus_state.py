@@ -35,6 +35,7 @@ import os
 import socket
 import subprocess
 import sys
+from pathlib import Path
 
 RIME_USER_DIR = os.path.expanduser("~/.config/ibus/rime")
 RIME_SHARED_DIR = "/usr/share/rime-data"
@@ -404,6 +405,39 @@ def leader_main():
         return True
     conn.connect("closed", on_closed)
 
+    # Watch the active theme's colors.toml. Omarchy rewrites it near the start
+    # of `omarchy theme set`, long before the theme-set hooks run. A periodic
+    # mtime poll is more reliable than Gio.FileMonitor on this directory, so
+    # poll every 500 ms and regenerate + restart IBus when it changes.
+    THEME_COLORS = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
+    last_mtime = [0.0]
+    theme_debounce = [0]
+
+    def regenerate_theme():
+        try:
+            subprocess.run(
+                [str(Path.home() / ".local/bin/ibus-rime-ctl"), "restart"],
+                capture_output=True, timeout=60)
+        except OSError:
+            pass
+        theme_debounce[0] = 0
+        return False
+
+    def poll_theme():
+        try:
+            st = THEME_COLORS.stat()
+            mtime = st.st_mtime_ns
+        except OSError:
+            return True
+        if last_mtime[0] and mtime != last_mtime[0]:
+            # Give Omarchy a moment to finish writing the file before restart.
+            if not theme_debounce[0]:
+                theme_debounce[0] = GLib.timeout_add(400, regenerate_theme)
+        last_mtime[0] = mtime
+        return True
+
+    theme_poll = GLib.timeout_add(500, poll_theme)
+
     # Initial state: read the active engine and emit immediately.
     state["engine"] = read_engine()
     recompute()
@@ -413,6 +447,10 @@ def leader_main():
     try:
         loop.run()
     finally:
+        if theme_poll:
+            GLib.source_remove(theme_poll)
+        if theme_debounce[0]:
+            GLib.source_remove(theme_debounce[0])
         try:
             srv.close()
         except OSError:

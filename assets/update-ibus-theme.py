@@ -19,6 +19,7 @@ HOME = Path.home()
 THEME_DIR = HOME / ".local/share/themes/Omarchy-IBus"
 CSS_PATH = THEME_DIR / "gtk-3.0/gtk.css"
 BG_PATH = THEME_DIR / "preedit-bg"
+FG_PATH = THEME_DIR / "preedit-fg"
 
 # Candidate highlight and card colours are derived from the active Omarchy
 # theme, with the selected-candidate text picked for WCAG contrast (>= 4.5:1)
@@ -161,9 +162,10 @@ window.background {{
   font-size: 14pt;
 }}
 
-/* Preedit / auxiliary text (direct labels of the inner vbox). */
+/* Preedit / auxiliary text (direct labels of the inner vbox). Same size as
+ * the candidates so the composition stays readable on dark cards. */
 #IBusCandidate > box > label {{
-  font-size: 12pt;
+  font-size: 14pt;
 }}
 
 /* The left drag handle is X11-only; hide its gray bar on Wayland. */
@@ -238,24 +240,26 @@ window.background {{
 #IBusCandidate image {{
   color: {accent};
 }}
-""", card, selected_contrast
+""", card, selected_fg, selected_contrast
 
 
 def main() -> int:
     try:
         colors = load_colors()
-        css, card, selected_contrast = build_css(colors)
+        css, card, selected_fg, selected_contrast = build_css(colors)
     except Exception as e:
         print(f"update-ibus-theme: {e}", file=sys.stderr)
         return 1
     if "--print" in sys.argv[1:]:
         print(f"card={card} background={colors['background']} "
               f"foreground={colors['foreground']} "
+              f"preedit_fg={selected_fg} "
               f"selected_fg_contrast={selected_contrast:.2f}:1")
         return 0
     THEME_DIR.mkdir(parents=True, exist_ok=True)
     CSS_PATH.parent.mkdir(parents=True, exist_ok=True)
     bg_text = card.lstrip("#") + "\n"
+    fg_text = selected_fg.lstrip("#") + "\n"
     # Do not rewrite identical files: callers (the theme-set hook) use this
     # to skip restarting IBus when the theme colours did not change.
     try:
@@ -266,12 +270,17 @@ def main() -> int:
         old_bg = BG_PATH.read_text()
     except OSError:
         old_bg = None
-    if old_css == css and old_bg == bg_text:
+    try:
+        old_fg = FG_PATH.read_text()
+    except OSError:
+        old_fg = None
+    if old_css == css and old_bg == bg_text and old_fg == fg_text:
         print("unchanged")
         return 0
     CSS_PATH.write_text(css)
     BG_PATH.write_text(bg_text)
-    print(f"wrote {CSS_PATH} (card {card})")
+    FG_PATH.write_text(fg_text)
+    print(f"wrote {CSS_PATH} (card {card}, preedit {selected_fg})")
     return 0
 
 
