@@ -17,7 +17,7 @@
 - bar 狀態圖示：Rime 中文模式顯示 **ㄓ**、Rime ASCII 模式顯示 **Ａ**；IBus 未執行或 Rime 部署中顯示 **…**。
 - 左鍵透過 Rime 自己的 `InputMode` 屬性切換，不會改用另一個英文輸入法引擎。
 - 右鍵開啟 `~/.config/ibus/rime`；中鍵在執行中的引擎部署 Rime。
-- 根據目前 Omarchy 主題產生 GTK3 候選視窗主題。卡片、文字、外框、按鈕與候選項取自目前主題的 `colors.toml`；高亮候選字與編號文字固定為黑色，底色固定為白色，外框固定為黑色，圓角固定為 2px。未高亮的候選項外框使用卡片或編號底色，視覺上不可見但保留對齊寬度。
+- 根據目前 Omarchy 主題產生 GTK3 候選視窗淡色／深色主題。依 `colors.toml` 的 `mode = "light"`／`"dark"`，使用目前調色盤產生對應模式的主題，再以 HSL 亮度反相產生另一個模式的完整主題；兩者分別寫入 `gtk-light.css` 與 `gtk-dark.css`，`gtk.css` 則自動切換成符合目前 Omarchy 模式的版本。淡色主題的高亮候選字／編號為白底黑字、黑色 2px 圓角外框，一般候選編號也有黑色外框；深色主題為其反相（黑底白字、白色外框）。未高亮候選項的外框與底色相同，保留對齊寬度但不顯示。
 - 三個可選的 LD_PRELOAD shim，用於候選視窗計時與候選字／編碼區外觀。
 - 預設使用直向 Rime 候選清單；設定 `RIME_VERTICAL=0` 可改成橫向。
 - widget 字串支援英文、繁體中文和簡體中文。
@@ -111,7 +111,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
 - `~/.local/lib/ibus-*.so`、`~/.local/bin/ibus`、`~/.local/bin/ibus-setup` 和 `~/.local/bin/ibus-rime-ctl`。
 - Hyprland autostart、視窗規則、`Super+I` 綁定，以及 uwsm 輸入法環境設定。
 - 權限允許時寫入 `/etc/environment.d/99-ibus.conf`；若無法寫入，安裝程式會警告，但仍保留使用者工作階段設定。
-- `~/.local/share/themes/Omarchy-IBus/` 和主題切換 hook。換主題時 hook 會重生 GTK3 主題。candidate-round shim 會監看 CSS 檔並熱重載，因此切換主題**不會重啟 IBus**，也不會中斷正在進行的輸入。bar helper 也會監看目前主題的 `colors.toml` 並即時重生 CSS，但不會重啟 IBus。舊的 hook 備份會移到 `~/.config/omarchy/hooks/.backups/`，因為 Omarchy 會在每次換主題時執行 `theme-set.d` 內的所有檔案，殘留的備份可能反而重啟 IBus。
+- `~/.local/share/themes/Omarchy-IBus/`（`gtk-light.css`、`gtk-dark.css`、目前生效的 `gtk.css` 與 shim 顏色映射）和主題切換 hook。換主題時 hook 會讀取 `~/.local/state/omarchy/current/theme/colors.toml`，重新產生淡色／深色兩套主題，並依其中的 `mode` 啟用對應版本。candidate-round shim 會監看 `gtk.css` 並熱重載，因此切換主題**不會重啟 IBus**，也不會中斷正在進行的輸入。bar helper 也會監看目前主題的 `colors.toml` 並即時重生 CSS，但不會重啟 IBus。舊的 hook 備份會移到 `~/.config/omarchy/hooks/.backups/`，因為 Omarchy 會在每次換主題時執行 `theme-set.d` 內的所有檔案，殘留的備份可能反而重啟 IBus。
 - `~/.config/ibus/rime/ibus_rime.custom.yaml`，用來設定直向候選清單。
 
 安裝程式不會移除 `~/.config/ibus/rime/` 或使用者詞庫。預設會移除 fcitx5 套件，但保留 `librime` 和 `librime-data`。

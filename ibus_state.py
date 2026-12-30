@@ -408,7 +408,9 @@ def leader_main():
     # Watch the active theme's colors.toml. Omarchy rewrites it near the start
     # of `omarchy theme set`, long before the theme-set hooks run. A periodic
     # mtime poll is more reliable than Gio.FileMonitor on this directory, so
-    # poll every 500 ms and regenerate + restart IBus when it changes.
+    # poll every 500 ms and regenerate the light/dark theme files when it
+    # changes. The candidate-round shim hot-reloads gtk.css; IBus is not
+    # restarted and live input is never interrupted.
     THEME_COLORS = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
     last_mtime = [0.0]
     theme_debounce = [0]

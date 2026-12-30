@@ -5,8 +5,9 @@
  * BACKGROUND attribute to the candidate's Gtk.Label, which is always a
  * sharp rectangle. Intercept gtk_label_set_attributes() in ibus-ui-gtk3:
  *   - for candidate labels that carry a background attribute (the focused
- *     candidate), strip the Pango background and move the highlight to
- *     CSS via the "ibus-selected" style class
+ *     candidate), strip the Pango background/foreground and move the
+ *     highlight to CSS via the "ibus-selected" style class; the selected
+ *     text colour comes from the active light/dark selected-fg mapping
  *   - for candidate labels without a background attribute, drop the class
  *   - leave preedit / auxiliary labels untouched
  * Also intercept gtk_label_set_text() for compact margins on numbers.
@@ -20,6 +21,8 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <glib.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <gtk/gtk.h>
@@ -48,6 +51,36 @@ static const char *css_path(void) {
             initialized = 1;
     }
     return initialized ? path : NULL;
+}
+
+static guint32 theme_hex(const char *filename, guint32 fallback) {
+    const char *home = getenv("HOME");
+    char path[1024];
+    char buf[32];
+    unsigned long value = 0;
+    FILE *f = NULL;
+
+    if (!home ||
+        snprintf(path, sizeof(path),
+                 "%s/.local/share/themes/Omarchy-IBus/%s",
+                 home, filename) >= (int)sizeof(path))
+        return fallback;
+    f = fopen(path, "r");
+    if (!f)
+        return fallback;
+    if (fgets(buf, sizeof(buf), f)) {
+        char *p = buf;
+        char *end = NULL;
+        while (*p == '#' || *p == ' ' || *p == '\t' || *p == '\n')
+            p++;
+        value = strtoul(p, &end, 16);
+        if (!end || end == p || value > 0xffffff)
+            value = fallback;
+    } else {
+        value = fallback;
+    }
+    fclose(f);
+    return (guint32)value;
 }
 
 /* ---- CSS hot reload ------------------------------------------------ */
@@ -352,10 +385,14 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
             pango_attr_list_filter(attrs, remove_selected_color_attr, NULL);
         if (removed)
             pango_attr_list_unref(removed);
-        PangoAttribute *black = pango_attr_foreground_new(0, 0, 0);
-        black->start_index = 0;
-        black->end_index = G_MAXUINT;
-        pango_attr_list_insert(attrs, black);
+        guint32 fg = theme_hex("selected-fg", 0x000000);
+        PangoAttribute *selected_fg = pango_attr_foreground_new(
+            (guint16)(((fg >> 16) & 0xff) * 0x101),
+            (guint16)(((fg >> 8) & 0xff) * 0x101),
+            (guint16)((fg & 0xff) * 0x101));
+        selected_fg->start_index = 0;
+        selected_fg->end_index = G_MAXUINT;
+        pango_attr_list_insert(attrs, selected_fg);
         gtk_style_context_add_class(ctx, "ibus-selected");
 
         selected_num_label = find_number_label(widget);
