@@ -361,19 +361,17 @@ install_theme() {
   gsettings set org.freedesktop.ibus.panel use-custom-theme true
   gsettings set org.freedesktop.ibus.panel use-custom-font false
 
-  # Keep the IBus theme in sync on future theme changes.
+  # Keep the IBus theme in sync on future theme changes. The candidate-round
+  # shim hot-reloads the CSS file, so no IBus restart is needed on a theme
+  # switch. The helper also regenerates the CSS when colors.toml changes.
   mkdir -p "$HOME/.config/omarchy/hooks/theme-set.d"
   backup_file "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme"
   cat > "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme" <<EOF
 #!/bin/bash
 # Regenerate the IBus candidate theme after an Omarchy theme change.
-# Restart IBus only when the generated theme actually changed, so switching
-# to the same theme never kills a working input session.
-out=\$("$PLUGIN_DIR/assets/update-ibus-theme.py" 2>/dev/null) || true
-case "\$out" in
-  *unchanged*) exit 0 ;;
-esac
-"$BIN_DIR/ibus-rime-ctl" restart >/dev/null 2>&1 || true
+# The candidate-round shim watches gtk.css and hot-reloads it, so no IBus
+# restart is needed (restarting would drop live input for a few seconds).
+"$PLUGIN_DIR/assets/update-ibus-theme.py" >/dev/null 2>&1 || true
 EOF
   chmod +x "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme"
 }

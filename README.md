@@ -98,7 +98,7 @@ The installer creates `~/.local/bin/ibus`, which preloads the shims before execu
 - **Right click** opens the Rime user directory.
 - **Middle click** deploys and reloads Rime in the running engine.
 - **Super+I** also toggles Rime Chinese/ASCII mode.
-- **Super+Shift+I** restarts the whole IBus stack (daemon, panel, and the Rime engine). Use it when typing stops working after a theme change or an IBus hiccup: it restarts IBus in place and re-enables the Rime engine, without touching Rime user data.
+- **Super+Shift+I** restarts the whole IBus stack (daemon, panel, and the Rime engine). It is a manual escape hatch when typing stops for another reason (an IBus hiccup, a crashed engine, a bad update); theme switches no longer need it because the shim hot-reloads the candidate theme.
 - Open **Settings → Keyboard → Input method** to launch `ibus-setup`.
 
 The installer configures IBus to start with `ibus start --type wayland`, writes IBus environment variables, sets vertical candidates by default, generates the GTK3 theme, and adds managed Hyprland configuration blocks. Environment changes may require logging out and back in.
@@ -111,7 +111,7 @@ The installer backs up files it edits with `.bak.<timestamp>`. The main location
 - `~/.local/lib/ibus-*.so`, `~/.local/bin/ibus`, `~/.local/bin/ibus-setup`, and `~/.local/bin/ibus-rime-ctl`.
 - Hyprland autostart, window rules, and the `Super+I` binding; uwsm input-method environment settings.
 - `/etc/environment.d/99-ibus.conf` when permissions allow (otherwise the installer warns and retains the user-session settings).
-- `~/.local/share/themes/Omarchy-IBus/` and a theme-set hook. The hook regenerates the GTK3 theme when the Omarchy theme changes and restarts IBus only if the generated colors actually changed. The bar helper also watches the active theme's `colors.toml` and restarts IBus within about a second of a theme change, so the candidate window does not wait for Omarchy's slower app-retint hooks.
+- `~/.local/share/themes/Omarchy-IBus/` and a theme-set hook. The hook regenerates the GTK3 theme when the Omarchy theme changes. The candidate-round shim watches the CSS file and hot-reloads it, so a theme switch never restarts IBus and never interrupts live input. The bar helper also watches the active theme's `colors.toml` and regenerates the CSS promptly, without restarting IBus.
 - `~/.config/ibus/rime/ibus_rime.custom.yaml` for vertical candidates.
 
 The installer does not remove `~/.config/ibus/rime/` or user dictionaries. By default it removes fcitx5 packages, but keeps `librime` and `librime-data`.

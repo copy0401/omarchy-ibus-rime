@@ -98,7 +98,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
 - **右鍵**開啟 Rime 使用者目錄。
 - **中鍵**在執行中的引擎部署並重新載入 Rime。
 - **Super+I** 也可切換 Rime 中文／ASCII 模式。
-- **Super+Shift+I** 重新啟動整個 IBus 堆疊（daemon、候選面板與 Rime 引擎）。當切換主題後或 IBus 異常導致無法輸入時使用：它會原地重啟 IBus 並重新啟用 Rime 引擎，不會動到 Rime 使用者資料。
+- **Super+Shift+I** 重新啟動整個 IBus 堆疊（daemon、候選面板與 Rime 引擎）。這是當其他原因導致無法輸入（IBus 異常、引擎當掉、套件更新出錯）時的手動逃生門；切換主題已不再需要它，因為 shim 會熱重載候選主題。
 - 選擇 **設定 → 鍵盤 → 輸入法** 可開啟 `ibus-setup`。
 
 安裝程式會設定登入時以 `ibus start --type wayland` 啟動 IBus、寫入 IBus 環境變數、預設啟用直向候選清單、產生 GTK3 主題，並在 Hyprland 設定中加入受管理的區塊。環境變數可能要登出再登入才會完整生效。
@@ -111,7 +111,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
 - `~/.local/lib/ibus-*.so`、`~/.local/bin/ibus`、`~/.local/bin/ibus-setup` 和 `~/.local/bin/ibus-rime-ctl`。
 - Hyprland autostart、視窗規則、`Super+I` 綁定，以及 uwsm 輸入法環境設定。
 - 權限允許時寫入 `/etc/environment.d/99-ibus.conf`；若無法寫入，安裝程式會警告，但仍保留使用者工作階段設定。
-- `~/.local/share/themes/Omarchy-IBus/` 和主題切換 hook。換主題時 hook 會重生 GTK3 主題，且只在實際顏色變更時才重啟 IBus。bar helper 也會監看目前主題的 `colors.toml`，主題變更後約一秒內重啟 IBus，無需等待 Omarchy 較慢的應用 retint hook。
+- `~/.local/share/themes/Omarchy-IBus/` 和主題切換 hook。換主題時 hook 會重生 GTK3 主題。candidate-round shim 會監看 CSS 檔並熱重載，因此切換主題**不會重啟 IBus**，也不會中斷正在進行的輸入。bar helper 也會監看目前主題的 `colors.toml` 並即時重生 CSS，但不會重啟 IBus。
 - `~/.config/ibus/rime/ibus_rime.custom.yaml`，用來設定直向候選清單。
 
 安裝程式不會移除 `~/.config/ibus/rime/` 或使用者詞庫。預設會移除 fcitx5 套件，但保留 `librime` 和 `librime-data`。
