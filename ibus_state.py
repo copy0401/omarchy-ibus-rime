@@ -414,23 +414,17 @@ def leader_main():
     theme_debounce = [0]
 
     def regenerate_theme():
-        # Regenerate the IBus GTK3 theme first, so the restarted panel gets the
-        # new colours in one cycle. Then restart IBus. This is the only restart
-        # a theme switch needs: the later theme-set hook sees an unchanged file
-        # and skips its own restart.
+        # Regenerate the IBus GTK3 theme from the new colors.toml as soon as
+        # it changes. The restart itself is handled by the theme-set hook (and
+        # by the candidate-round shim's CSS hot-reload), so the panel is never
+        # left dead. Running the generator here just keeps the files fresh the
+        # moment the theme changes instead of waiting for Omarchy's hooks.
         try:
-            gen = subprocess.run(
+            subprocess.run(
                 [str(Path.home() /
                      ".config/omarchy/plugins/copy0401.ibus-rime/assets/"
                      "update-ibus-theme.py")],
                 capture_output=True, text=True, timeout=30)
-            changed = "unchanged" not in (gen.stdout or "")
-        except OSError:
-            changed = True
-        try:
-            subprocess.run(
-                [str(Path.home() / ".local/bin/ibus-rime-ctl"), "restart"],
-                capture_output=True, timeout=60)
         except OSError:
             pass
         theme_debounce[0] = 0

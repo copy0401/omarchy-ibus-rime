@@ -14,6 +14,10 @@
  * candidate labels get compact horizontal margins instead of the 8px set by
  * ibus-ui-gtk3, tightening the number-to-candidate gap.
  *
+ * The Omarchy-IBus gtk.css theme is hot-reloaded: a GFileMonitor watches the
+ * CSS file and calls gtk_style_context_reset_widgets() when it changes, so a
+ * theme switch applies to an already-running panel without restarting IBus.
+ *
  * Only affects ibus-ui-gtk3. CSS:
  *   #IBusCandidate label.ibus-selected {
  *     background-color: <selected_bg>;
@@ -23,6 +27,7 @@
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <glib.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <gtk/gtk.h>
@@ -38,6 +43,80 @@ static int is_ibus_ui(void) {
             cached = 0;
     }
     return cached;
+}
+
+/* Hot-reload the Omarchy-IBus gtk.css when it changes (e.g. after a theme
+ * switch), without restarting IBus. We use gtk_style_context_reset_widgets()
+ * so GTK re-parses the active theme's gtk.css on the next redraw.
+ */
+static const char *css_path(void) {
+    static char path[1024];
+    static int initialized = 0;
+    if (!initialized) {
+        const char *home = getenv("HOME");
+        if (home && snprintf(path, sizeof(path),
+                             "%s/.local/share/themes/Omarchy-IBus/"
+                             "gtk-3.0/gtk.css", home) < (int)sizeof(path))
+            initialized = 1;
+    }
+    return initialized ? path : NULL;
+}
+
+static guint reload_debounce_id = 0;
+
+static gboolean do_reset_widgets(gpointer data) {
+    (void)data;
+    reload_debounce_id = 0;
+    GdkScreen *screen = gdk_screen_get_default();
+    if (screen)
+        gtk_style_context_reset_widgets(screen);
+    return G_SOURCE_REMOVE;
+}
+
+static void schedule_reset(void) {
+    if (reload_debounce_id)
+        g_source_remove(reload_debounce_id);
+    reload_debounce_id = g_timeout_add(120, do_reset_widgets, NULL);
+}
+
+static void on_css_changed(GFileMonitor *monitor,
+                           GFile *file,
+                           GFile *other,
+                           GFileMonitorEvent event_type,
+                           gpointer user_data) {
+    (void)monitor;
+    (void)other;
+    (void)user_data;
+    if (event_type == G_FILE_MONITOR_EVENT_CHANGED ||
+        event_type == G_FILE_MONITOR_EVENT_CREATED ||
+        event_type == G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT ||
+        event_type == G_FILE_MONITOR_EVENT_RENAMED) {
+        const char *name = file ? g_file_get_basename(file) : NULL;
+        if (!name || strcmp(name, "gtk.css") == 0)
+            schedule_reset();
+    }
+}
+
+static void install_css_monitor(void) {
+    static int installed = 0;
+    const char *path;
+    if (installed || !is_ibus_ui())
+        return;
+    path = css_path();
+    if (!path)
+        return;
+    GFile *f = g_file_new_for_path(path);
+    GFileMonitor *monitor =
+        g_file_monitor_file(f, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
+    if (monitor) {
+        g_signal_connect(monitor, "changed",
+                         G_CALLBACK(on_css_changed), NULL);
+        /* Keep the monitor referenced for the process lifetime. */
+        g_object_set_data_full(G_OBJECT(monitor), "keep-alive",
+                               monitor, (GDestroyNotify)g_object_unref);
+    }
+    g_object_unref(f);
+    installed = 1;
 }
 
 /* Candidate labels are always wrapped in an EventBox (clickable area),
@@ -224,6 +303,7 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
         real(label, attrs);
         return;
     }
+    install_css_monitor();
 
     GtkWidget *widget = GTK_WIDGET(label);
     if (!is_candidate_label(widget)) {
