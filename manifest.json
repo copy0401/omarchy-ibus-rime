@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "copy0401.ibus-rime",
+  "name": "IBus Rime",
+  "version": "1.0.0",
+  "author": "copy0401",
+  "license": "MIT",
+  "description": "Remove all fcitx5 components and replace them with ibus-rime.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "activation": "on-demand",
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "IBus Rime",
+    "description": "Rime input-mode indicator and candidate-window integration. Left click toggles Chinese/ASCII mode, right click opens Rime's user directory, and middle click deploys Rime.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

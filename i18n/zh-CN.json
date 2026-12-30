@@ -1,0 +1,7 @@
+{
+  "ibus.off": "IBus 未运行",
+  "ibus.maintenance": "Rime 部署中",
+  "ibus.chinese": "中文输入",
+  "ibus.english": "英文输入",
+  "ibus.tooltip": "Rime · %1\n左键：切换中文／英文输入 · 右键：打开用户目录 · 中键：部署 Rime"
+}

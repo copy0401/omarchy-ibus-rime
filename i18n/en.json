@@ -1,0 +1,7 @@
+{
+  "ibus.off": "IBus unavailable",
+  "ibus.maintenance": "Rime is deploying",
+  "ibus.chinese": "Chinese input",
+  "ibus.english": "ASCII input",
+  "ibus.tooltip": "Rime · %1\nLeft click: toggle Chinese/ASCII · Right click: open user directory · Middle click: deploy Rime"
+}
