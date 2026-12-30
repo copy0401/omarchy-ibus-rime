@@ -364,16 +364,24 @@ install_theme() {
   # Keep the IBus theme in sync on future theme changes. The candidate-round
   # shim hot-reloads the CSS file, so no IBus restart is needed on a theme
   # switch. The helper also regenerates the CSS when colors.toml changes.
-  mkdir -p "$HOME/.config/omarchy/hooks/theme-set.d"
-  backup_file "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme"
-  cat > "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme" <<EOF
+  local hooks_dir="$HOME/.config/omarchy/hooks/theme-set.d"
+  local hooks_bak="$HOME/.config/omarchy/hooks/.backups"
+  mkdir -p "$hooks_dir" "$hooks_bak"
+  # Omarchy runs every file in theme-set.d on each theme switch, so stale
+  # .bak.* hook copies (which used to restart IBus) must never stay there.
+  # Move any leftovers out of the live directory before installing ours.
+  find "$hooks_dir" -maxdepth 1 -name '*.bak.*' -exec mv -f {} "$hooks_bak/" \; 2>/dev/null || true
+  backup_file "$hooks_dir/50-ibus-theme"
+  # Move the backup outside the hook directory too.
+  mv -f "$hooks_dir/50-ibus-theme.bak."* "$hooks_bak/" 2>/dev/null || true
+  cat > "$hooks_dir/50-ibus-theme" <<EOF
 #!/bin/bash
 # Regenerate the IBus candidate theme after an Omarchy theme change.
 # The candidate-round shim watches gtk.css and hot-reloads it, so no IBus
 # restart is needed (restarting would drop live input for a few seconds).
 "$PLUGIN_DIR/assets/update-ibus-theme.py" >/dev/null 2>&1 || true
 EOF
-  chmod +x "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme"
+  chmod +x "$hooks_dir/50-ibus-theme"
 }
 
 install_menu() {

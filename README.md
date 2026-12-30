@@ -111,7 +111,7 @@ The installer backs up files it edits with `.bak.<timestamp>`. The main location
 - `~/.local/lib/ibus-*.so`, `~/.local/bin/ibus`, `~/.local/bin/ibus-setup`, and `~/.local/bin/ibus-rime-ctl`.
 - Hyprland autostart, window rules, and the `Super+I` binding; uwsm input-method environment settings.
 - `/etc/environment.d/99-ibus.conf` when permissions allow (otherwise the installer warns and retains the user-session settings).
-- `~/.local/share/themes/Omarchy-IBus/` and a theme-set hook. The hook regenerates the GTK3 theme when the Omarchy theme changes. The candidate-round shim watches the CSS file and hot-reloads it, so a theme switch never restarts IBus and never interrupts live input. The bar helper also watches the active theme's `colors.toml` and regenerates the CSS promptly, without restarting IBus.
+- `~/.local/share/themes/Omarchy-IBus/` and a theme-set hook. The hook regenerates the GTK3 theme when the Omarchy theme changes. The candidate-round shim watches the CSS file and hot-reloads it, so a theme switch never restarts IBus and never interrupts live input. The bar helper also watches the active theme's `colors.toml` and regenerates the CSS promptly, without restarting IBus. Old hook backups are moved to `~/.config/omarchy/hooks/.backups/`, because Omarchy executes every file in `theme-set.d` on each theme switch and a stale backup could otherwise restart IBus.
 - `~/.config/ibus/rime/ibus_rime.custom.yaml` for vertical candidates.
 
 The installer does not remove `~/.config/ibus/rime/` or user dictionaries. By default it removes fcitx5 packages, but keeps `librime` and `librime-data`.
