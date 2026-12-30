@@ -1,29 +1,21 @@
 /* Rounded highlight for the selected IBus candidate label + compact
- * candidate columns.
+ * candidate columns + CSS hot reload.
  *
  * ibus-ui-gtk3 paints the focused candidate by attaching a Pango
  * BACKGROUND attribute to the candidate's Gtk.Label, which is always a
  * sharp rectangle. Intercept gtk_label_set_attributes() in ibus-ui-gtk3:
  *   - for candidate labels that carry a background attribute (the focused
  *     candidate), strip the Pango background and move the highlight to
- *     CSS via the "ibus-selected" style class, which supports
- *     border-radius (defined in the Omarchy-IBus gtk.css theme)
+ *     CSS via the "ibus-selected" style class
  *   - for candidate labels without a background attribute, drop the class
  *   - leave preedit / auxiliary labels untouched
- * Also intercept gtk_label_set_text() so both the number labels and the
- * candidate labels get compact horizontal margins instead of the 8px set by
- * ibus-ui-gtk3, tightening the number-to-candidate gap.
+ * Also intercept gtk_label_set_text() for compact margins on numbers.
  *
- * The Omarchy-IBus gtk.css theme is hot-reloaded: a GFileMonitor watches the
- * CSS file and calls gtk_style_context_reset_widgets() when it changes, so a
- * theme switch applies to an already-running panel without restarting IBus.
+ * The Omarchy-IBus gtk.css theme is loaded directly through a GtkCssProvider
+ * (the gtk-theme-name mechanism does not reliably apply to this panel) and
+ * hot-reloaded when the file changes, without restarting IBus.
  *
- * Only affects ibus-ui-gtk3. CSS:
- *   #IBusCandidate label.ibus-selected {
- *     background-color: <selected_bg>;
- *     color: <selected_fg>;
- *     border-radius: 2px;
- *   }
+ * Only affects ibus-ui-gtk3.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -45,10 +37,6 @@ static int is_ibus_ui(void) {
     return cached;
 }
 
-/* Hot-reload the Omarchy-IBus gtk.css when it changes (e.g. after a theme
- * switch), without restarting IBus. We use gtk_style_context_reset_widgets()
- * so GTK re-parses the active theme's gtk.css on the next redraw.
- */
 static const char *css_path(void) {
     static char path[1024];
     static int initialized = 0;
@@ -62,10 +50,10 @@ static const char *css_path(void) {
     return initialized ? path : NULL;
 }
 
-static guint reload_debounce_id = 0;
+/* ---- CSS hot reload ------------------------------------------------ */
 
-/* Optional timing probe: with IBUS_RIME_DEBUG_TIMING=1, print how long after
- * the gtk.css file changed the hot reload runs. This is diagnostics only. */
+static GtkCssProvider *css_provider = NULL;
+static guint reload_debounce_id = 0;
 static gint64 last_css_mtime_us = 0;
 static gboolean timing_enabled = 0;
 
@@ -74,6 +62,21 @@ static void timing_init(void) {
     if (!initialized) {
         timing_enabled = g_getenv("IBUS_RIME_DEBUG_TIMING") != NULL;
         initialized = 1;
+    }
+}
+
+static void apply_css(void) {
+    const char *path = css_path();
+    GdkScreen *screen = gdk_screen_get_default();
+    if (!path || !screen)
+        return;
+    if (!css_provider)
+        css_provider = gtk_css_provider_new();
+    gboolean ok = gtk_css_provider_load_from_path(css_provider, path, NULL);
+    if (ok) {
+        gtk_style_context_add_provider_for_screen(
+            screen, GTK_STYLE_PROVIDER(css_provider),
+            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     }
 }
 
@@ -89,6 +92,16 @@ static gboolean do_reset_widgets(gpointer data) {
     GdkScreen *screen = gdk_screen_get_default();
     if (screen)
         gtk_style_context_reset_widgets(screen);
+    apply_css();
+    if (screen) {
+        GList *toplevels = gtk_window_list_toplevels();
+        for (GList *l = toplevels; l; l = l->next) {
+            GtkWidget *w = GTK_WIDGET(l->data);
+            gtk_widget_reset_style(w);
+            gtk_widget_queue_draw(w);
+        }
+        g_list_free(toplevels);
+    }
     return G_SOURCE_REMOVE;
 }
 
@@ -128,13 +141,13 @@ static void install_css_monitor(void) {
     path = css_path();
     if (!path)
         return;
+    apply_css();
     GFile *f = g_file_new_for_path(path);
     GFileMonitor *monitor =
         g_file_monitor_file(f, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
     if (monitor) {
         g_signal_connect(monitor, "changed",
                          G_CALLBACK(on_css_changed), NULL);
-        /* Keep the monitor referenced for the process lifetime. */
         g_object_set_data_full(G_OBJECT(monitor), "keep-alive",
                                monitor, (GDestroyNotify)g_object_unref);
     }
@@ -142,10 +155,8 @@ static void install_css_monitor(void) {
     installed = 1;
 }
 
-/* Candidate labels are always wrapped in an EventBox (clickable area),
- * both in horizontal and vertical candidate layouts. Preedit/auxiliary
- * labels are direct children of the panel's inner vbox with no EventBox
- * ancestor before the IBusCandidate widget. */
+/* ---- candidate label handling --------------------------------------- */
+
 static gboolean is_candidate_label(GtkWidget *widget) {
     GtkWidget *p = gtk_widget_get_parent(widget);
     while (p) {
@@ -159,9 +170,11 @@ static gboolean is_candidate_label(GtkWidget *widget) {
     return FALSE;
 }
 
-static gboolean remove_background_attr(PangoAttribute *attr, gpointer data) {
+static gboolean remove_selected_color_attr(PangoAttribute *attr, gpointer data) {
     (void)data;
-    return attr && attr->klass && attr->klass->type == PANGO_ATTR_BACKGROUND;
+    return attr && attr->klass &&
+           (attr->klass->type == PANGO_ATTR_BACKGROUND ||
+            attr->klass->type == PANGO_ATTR_FOREGROUND);
 }
 
 static gboolean attrs_have_background(PangoAttrList *attrs) {
@@ -181,16 +194,10 @@ static gboolean attrs_have_background(PangoAttrList *attrs) {
     return found;
 }
 
-/* Find the number label paired with a candidate label.
- * Vertical:   candidates_hbox > [labels_vbox, VSeparator, candidates_vbox]
- *             each vbox holds EventBox > Label at the same index.
- * Horizontal: candidate_hbox > [number_label, candidate_label] */
 static GtkWidget *find_number_label(GtkWidget *candidate_label) {
     GtkWidget *parent = gtk_widget_get_parent(candidate_label);
     if (!parent)
         return NULL;
-
-    /* Horizontal layout: sibling label in the same candidate_hbox. */
     if (GTK_IS_BOX(parent) &&
         gtk_orientable_get_orientation(GTK_ORIENTABLE(parent)) ==
             GTK_ORIENTATION_HORIZONTAL) {
@@ -206,8 +213,6 @@ static GtkWidget *find_number_label(GtkWidget *candidate_label) {
         g_list_free(children);
         return found;
     }
-
-    /* Vertical layout: EventBox(candidate) inside candidates_vbox. */
     GtkWidget *candidate_ebox = parent;
     GtkWidget *candidates_vbox = gtk_widget_get_parent(candidate_ebox);
     if (!candidates_vbox || !GTK_IS_BOX(candidates_vbox))
@@ -215,7 +220,6 @@ static GtkWidget *find_number_label(GtkWidget *candidate_label) {
     GtkWidget *candidates_hbox = gtk_widget_get_parent(candidates_vbox);
     if (!candidates_hbox || !GTK_IS_BOX(candidates_hbox))
         return NULL;
-
     int index = 0;
     GList *cv_children = gtk_container_get_children(GTK_CONTAINER(candidates_vbox));
     for (GList *l = cv_children; l; l = l->next, index++) {
@@ -223,7 +227,6 @@ static GtkWidget *find_number_label(GtkWidget *candidate_label) {
             break;
     }
     g_list_free(cv_children);
-
     GtkWidget *labels_vbox = NULL;
     GList *h_children = gtk_container_get_children(GTK_CONTAINER(candidates_hbox));
     for (GList *l = h_children; l; l = l->next) {
@@ -236,7 +239,6 @@ static GtkWidget *find_number_label(GtkWidget *candidate_label) {
     g_list_free(h_children);
     if (!labels_vbox)
         return NULL;
-
     GtkWidget *number_label = NULL;
     int i = 0;
     GList *lv_children = gtk_container_get_children(GTK_CONTAINER(labels_vbox));
@@ -252,17 +254,10 @@ static GtkWidget *find_number_label(GtkWidget *candidate_label) {
     return number_label;
 }
 
-/* Is this label a candidate number label ("A.", "B." ...)?
- * Vertical:   EventBox > Label inside labels_vbox, the first Gtk.Box child
- *             of candidates_hbox (candidates_vbox is the last box child).
- * Horizontal: candidate_hbox contains the number label first, then the
- *             candidate label. */
 static gboolean is_number_label(GtkWidget *label) {
     GtkWidget *parent = gtk_widget_get_parent(label);
     if (!parent)
         return FALSE;
-
-    /* Horizontal layout: number and candidate labels share a 2-label box. */
     if (GTK_IS_BOX(parent) &&
         gtk_orientable_get_orientation(GTK_ORIENTABLE(parent)) ==
             GTK_ORIENTATION_HORIZONTAL &&
@@ -280,8 +275,6 @@ static gboolean is_number_label(GtkWidget *label) {
         g_list_free(children);
         return n_labels == 2 && first_label == label;
     }
-
-    /* Vertical layout: label is inside an EventBox in labels_vbox. */
     if (!GTK_IS_EVENT_BOX(parent))
         return FALSE;
     GtkWidget *vbox = gtk_widget_get_parent(parent);
@@ -337,10 +330,6 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
     gtk_widget_set_margin_end(widget, 1);
 
     GtkStyleContext *ctx = gtk_widget_get_style_context(widget);
-    /* Every candidate label gets the same 1px frame so the highlighted one
-     * does not change size; the unhighlighted frame uses the card colour in
-     * CSS (.ibus-candidate), and .ibus-selected overrides it with the border
-     * colour. */
     gtk_style_context_add_class(ctx, "ibus-candidate");
     gboolean selected = attrs_have_background(attrs);
 
@@ -357,12 +346,16 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
         }
         selected_label = widget;
 
-        if (attrs) {
-            PangoAttrList *removed =
-                pango_attr_list_filter(attrs, remove_background_attr, NULL);
-            if (removed)
-                pango_attr_list_unref(removed);
-        }
+        if (!attrs)
+            attrs = pango_attr_list_new();
+        PangoAttrList *removed =
+            pango_attr_list_filter(attrs, remove_selected_color_attr, NULL);
+        if (removed)
+            pango_attr_list_unref(removed);
+        PangoAttribute *white = pango_attr_foreground_new(0xffff, 0xffff, 0xffff);
+        white->start_index = 0;
+        white->end_index = G_MAXUINT;
+        pango_attr_list_insert(attrs, white);
         gtk_style_context_add_class(ctx, "ibus-selected");
 
         selected_num_label = find_number_label(widget);
@@ -387,10 +380,6 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
     real(label, attrs);
 }
 
-/* Move the prev/next page buttons of the vertical candidate panel from
- * the right side to the left side: ibus-ui-gtk3 packs state_label (expand),
- * prev_button and next_button into buttons_hbox. Reorder that box to
- * [prev, next, state_label] so the buttons sit at the left. */
 void gtk_box_pack_start(GtkBox *box,
                         GtkWidget *child,
                         gboolean expand,
@@ -420,8 +409,6 @@ void gtk_box_pack_start(GtkBox *box,
     g_list_free(children);
 }
 
-/* Number labels never get set_attributes() (only set_text()), so shrink
- * their horizontal margins here as well. */
 void gtk_label_set_text(GtkLabel *label, const gchar *str) {
     static void (*real)(GtkLabel *, const gchar *) = NULL;
     if (!real)

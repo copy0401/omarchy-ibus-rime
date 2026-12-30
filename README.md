@@ -17,7 +17,7 @@ An Omarchy / Hyprland integration for IBus and ibus-rime. It includes a bar widg
 - Bar state indicator: **ㄓ** for Rime Chinese mode, **Ａ** for Rime ASCII mode, and **…** while IBus is unavailable or Rime is deploying.
 - Left click toggles Rime’s own `InputMode` property; it does not switch to a separate English engine.
 - Right click opens `~/.config/ibus/rime`; middle click deploys Rime in the running engine.
-- GTK3 candidate-window theme generated from the active Omarchy theme. Card, text, border, buttons and the selected-candidate highlight all derive from the current theme’s `colors.toml`; the highlight is a subtle tint of the theme accent and its text is chosen for at least 4.5:1 WCAG contrast, so it stays readable on light and dark themes. Every candidate label carries the same 1px rounded frame so the highlighted one never changes size; unhighlighted frames use the card colour so they stay invisible while reserving the border.
+- GTK3 candidate-window theme generated from the active Omarchy theme. Card, text, border, buttons and the selected-candidate highlight all derive from the current theme’s `colors.toml`; highlighted candidate and number text are always white, and the accent-derived highlight background is adjusted as needed to keep at least 4.5:1 WCAG contrast. Every candidate label carries the same 1px rounded frame so the highlighted one never changes size; unhighlighted frames use the card colour so they stay invisible while reserving the border.
 - Three optional LD_PRELOAD shims for panel timing and candidate/preedit appearance.
 - Vertical Rime candidate list enabled by default; set `RIME_VERTICAL=0` for horizontal candidates.
 - English, Traditional Chinese, and Simplified Chinese widget strings.

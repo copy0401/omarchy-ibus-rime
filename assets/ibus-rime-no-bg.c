@@ -72,12 +72,8 @@ static guint read_hex_file(const char *filename, guint fallback) {
     return (guint)value;
 }
 
-static guint theme_card_color(void) {
-    return read_hex_file("preedit-bg", 0x00fafbfc);
-}
-
-static guint theme_text_color(void) {
-    return read_hex_file("preedit-fg", 0x00000000);
+static guint theme_candidate_text_color(void) {
+    return read_hex_file("candidate-fg", 0x00000000);
 }
 
 gpointer ibus_attr_background_new(guint color,
@@ -88,7 +84,7 @@ gpointer ibus_attr_background_new(guint color,
         real = (attr_background_new_fn)dlsym(RTLD_NEXT,
                                              "ibus_attr_background_new");
     if (is_rime_engine() && color == 0x00d4d4d4)
-        color = theme_card_color();
+        color = read_hex_file("preedit-bg", 0x00fafbfc);
     return real(color, start_index, end_index);
 }
 
@@ -100,7 +96,11 @@ gpointer ibus_attr_foreground_new(guint color,
         real = (attr_foreground_new_fn)dlsym(RTLD_NEXT,
                                              "ibus_attr_foreground_new");
     if (is_rime_engine() &&
-        (color == 0x00000000 || color == 0x00606060))
-        color = theme_text_color();
+        (color == 0x00000000 || color == 0x00606060)) {
+        if (color == 0x00000000)
+            color = read_hex_file("preedit-fg", 0x00000000);
+        else
+            color = theme_candidate_text_color();
+    }
     return real(color, start_index, end_index);
 }
