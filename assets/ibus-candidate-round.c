@@ -64,9 +64,28 @@ static const char *css_path(void) {
 
 static guint reload_debounce_id = 0;
 
+/* Optional timing probe: with IBUS_RIME_DEBUG_TIMING=1, print how long after
+ * the gtk.css file changed the hot reload runs. This is diagnostics only. */
+static gint64 last_css_mtime_us = 0;
+static gboolean timing_enabled = 0;
+
+static void timing_init(void) {
+    static int initialized = 0;
+    if (!initialized) {
+        timing_enabled = g_getenv("IBUS_RIME_DEBUG_TIMING") != NULL;
+        initialized = 1;
+    }
+}
+
 static gboolean do_reset_widgets(gpointer data) {
     (void)data;
     reload_debounce_id = 0;
+    if (timing_enabled && last_css_mtime_us) {
+        gint64 now = g_get_monotonic_time();
+        g_message("ibus-candidate-round: hot reload %.1f ms after css mtime",
+                  (now - last_css_mtime_us) / 1000.0);
+        last_css_mtime_us = 0;
+    }
     GdkScreen *screen = gdk_screen_get_default();
     if (screen)
         gtk_style_context_reset_widgets(screen);
@@ -92,8 +111,12 @@ static void on_css_changed(GFileMonitor *monitor,
         event_type == G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT ||
         event_type == G_FILE_MONITOR_EVENT_RENAMED) {
         const char *name = file ? g_file_get_basename(file) : NULL;
-        if (!name || strcmp(name, "gtk.css") == 0)
+        if (!name || strcmp(name, "gtk.css") == 0) {
+            timing_init();
+            if (timing_enabled)
+                last_css_mtime_us = g_get_monotonic_time();
             schedule_reset();
+        }
     }
 }
 
