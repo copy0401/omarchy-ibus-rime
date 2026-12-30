@@ -167,13 +167,12 @@ def build_css(c: dict[str, str]) -> tuple[str, str, float]:
                                         c.get("muted", border),
                                         "#000000", "#ffffff")
 
-    # Keep highlighted candidate text white; choose/darken an accent-derived
-    # background as needed to maintain readable contrast on every theme.
-    selected_bg = _selected_bg_for_white(card, accent, c)
-    selected_fg = "#ffffff"
+    # User override: highlighted candidate text and number text are always
+    # black on a pure-white background, with a 2px rounded black border.
+    selected_bg = "#ffffff"
+    selected_fg = "#000000"
     selected_contrast = _contrast(selected_fg, selected_bg)
-    selected_border = readable_text_on(selected_bg, border, selection, accent,
-                                       "#000000", "#ffffff")
+    selected_border = "#000000"
 
     number_bg = card
     number_fg = readable_text_on(number_bg, foreground,

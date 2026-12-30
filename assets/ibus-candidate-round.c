@@ -352,10 +352,10 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
             pango_attr_list_filter(attrs, remove_selected_color_attr, NULL);
         if (removed)
             pango_attr_list_unref(removed);
-        PangoAttribute *white = pango_attr_foreground_new(0xffff, 0xffff, 0xffff);
-        white->start_index = 0;
-        white->end_index = G_MAXUINT;
-        pango_attr_list_insert(attrs, white);
+        PangoAttribute *black = pango_attr_foreground_new(0, 0, 0);
+        black->start_index = 0;
+        black->end_index = G_MAXUINT;
+        pango_attr_list_insert(attrs, black);
         gtk_style_context_add_class(ctx, "ibus-selected");
 
         selected_num_label = find_number_label(widget);
