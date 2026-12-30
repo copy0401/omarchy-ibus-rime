@@ -414,6 +414,19 @@ def leader_main():
     theme_debounce = [0]
 
     def regenerate_theme():
+        # Regenerate the IBus GTK3 theme first, so the restarted panel gets the
+        # new colours in one cycle. Then restart IBus. This is the only restart
+        # a theme switch needs: the later theme-set hook sees an unchanged file
+        # and skips its own restart.
+        try:
+            gen = subprocess.run(
+                [str(Path.home() /
+                     ".config/omarchy/plugins/copy0401.ibus-rime/assets/"
+                     "update-ibus-theme.py")],
+                capture_output=True, text=True, timeout=30)
+            changed = "unchanged" not in (gen.stdout or "")
+        except OSError:
+            changed = True
         try:
             subprocess.run(
                 [str(Path.home() / ".local/bin/ibus-rime-ctl"), "restart"],
