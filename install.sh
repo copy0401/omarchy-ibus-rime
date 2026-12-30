@@ -176,7 +176,7 @@ install_shims() {
   cat > "$BIN_DIR/ibus" <<'EOF'
 #!/bin/sh
 # Preload IBus shims:
-#  - low-latency: clamp IBus GTK3's cancellable Wayland debounce to 5ms
+#  - panel debounce: preserve IBus GTK3's cancellable 100ms Wayland interval
 #  - rime-no-bg: use the card color instead of ibus-rime's #d4d4d4 preedit bg
 #  - candidate-round: draw the selected candidate highlight via CSS (rounded)
 for name in ibus-low-latency.so ibus-rime-no-bg.so ibus-candidate-round.so; do

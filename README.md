@@ -89,7 +89,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
   $(pkg-config --cflags --libs gtk+-3.0 pango)
 ```
 
-The installer creates `~/.local/bin/ibus`, which preloads the shims before executing `/usr/bin/ibus`. The low-latency shim changes IBus GTK3’s exact 100ms Wayland panel timers to **5ms**. This makes updates faster but can expose intermediate states and cause candidate-window flicker, especially on commit or composition clearing. This setting is intentionally aggressive and may be adjusted in `assets/ibus-low-latency.c`.
+The installer creates `~/.local/bin/ibus`, which preloads the shims before executing `/usr/bin/ibus`. The low-latency shim clamps IBus GTK3’s cancellable Wayland panel timers from **100ms to 5ms** for maximum responsiveness. This can expose intermediate states and cause candidate-window flicker when a composition is immediately cleared. Set `PANEL_WAYLAND_DEBOUNCE_MS` to `100` in `assets/ibus-low-latency.c` if stability is preferred.
 
 ## Use
 

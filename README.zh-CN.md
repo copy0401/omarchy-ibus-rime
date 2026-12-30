@@ -89,7 +89,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
   $(pkg-config --cflags --libs gtk+-3.0 pango)
 ```
 
-安装程序会创建 `~/.local/bin/ibus`，在执行 `/usr/bin/ibus` 前加载这些 shim。低延迟 shim 会把 IBus GTK3 Wayland 面板精确的 100ms 计时器改为 **5ms**。这能加快更新，但也可能让中间状态显示出来，并在上屏或清空组字时造成候选窗口闪动。这是刻意采用的激进设置，可在 `assets/ibus-low-latency.c` 修改。
+安装程序会创建 `~/.local/bin/ibus`，在执行 `/usr/bin/ibus` 前加载这些 shim。低延迟 shim 会把 IBus GTK3 的 Wayland 面板计时器从 **100ms** 降至 **5ms**，优先追求最快响应。代价是组字立即清空时可能显示中间状态并造成候选窗口闪动。若更重视稳定，可将 `assets/ibus-low-latency.c` 中的 `PANEL_WAYLAND_DEBOUNCE_MS` 改回 `100`。
 
 ## 使用方式
 
