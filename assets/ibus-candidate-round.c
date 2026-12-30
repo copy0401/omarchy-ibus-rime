@@ -314,6 +314,11 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
     gtk_widget_set_margin_end(widget, 1);
 
     GtkStyleContext *ctx = gtk_widget_get_style_context(widget);
+    /* Every candidate label gets the same 1px frame so the highlighted one
+     * does not change size; the unhighlighted frame uses the card colour in
+     * CSS (.ibus-candidate), and .ibus-selected overrides it with the border
+     * colour. */
+    gtk_style_context_add_class(ctx, "ibus-candidate");
     gboolean selected = attrs_have_background(attrs);
 
     if (selected) {

@@ -178,6 +178,15 @@ window.background {{
   color: {foreground};
 }}
 
+/* Every candidate label carries the same 1px frame so the highlighted one
+ * never changes size. Unhighlighted frames use the card colour (visually
+ * invisible but reserving the border); .ibus-selected overrides the colour. */
+#IBusCandidate label.ibus-candidate {{
+  border: 1px solid {card};
+  border-radius: 2px;
+  padding: 0 2px;
+}}
+
 /* Rounded highlight for the focused candidate (class is added by
  * ibus-candidate-round.so; Pango background is stripped there). */
 #IBusCandidate label.ibus-selected {{
