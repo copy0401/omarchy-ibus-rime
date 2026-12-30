@@ -350,6 +350,7 @@ PY
 'hl.unbind("SUPER + I")
 hl.unbind("SUPER + SHIFT + I")
 o.bind("SUPER + I", "Rime Chinese/ASCII toggle", "ibus-rime-ctl toggle")
+o.bind("SUPER + SHIFT + I", "IBus restart", "ibus-rime-ctl restart")
 '
 }
 
@@ -365,16 +366,14 @@ install_theme() {
   backup_file "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme"
   cat > "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme" <<EOF
 #!/bin/bash
-# Regenerate the IBus candidate theme for the new Omarchy theme and restart IBus.
-"$PLUGIN_DIR/assets/update-ibus-theme.py" >/dev/null 2>&1 || true
-if pgrep -x ibus-ui-gtk3 >/dev/null 2>&1; then
-  pkill -x ibus-engine-rime 2>/dev/null || true
-  pkill -x ibus-ui-gtk3 2>/dev/null || true
-  sleep 0.5
-  pkill -x ibus-daemon 2>/dev/null || true
-  sleep 1
-  setsid -f "$BIN_DIR/ibus" start --type wayland >/dev/null 2>&1 < /dev/null || true
-fi
+# Regenerate the IBus candidate theme after an Omarchy theme change.
+# Restart IBus only when the generated theme actually changed, so switching
+# to the same theme never kills a working input session.
+out=\$("$PLUGIN_DIR/assets/update-ibus-theme.py" 2>/dev/null) || true
+case "\$out" in
+  *unchanged*) exit 0 ;;
+esac
+"$BIN_DIR/ibus-rime-ctl" restart >/dev/null 2>&1 || true
 EOF
   chmod +x "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme"
 }

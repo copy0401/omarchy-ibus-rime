@@ -20,9 +20,38 @@ THEME_DIR = HOME / ".local/share/themes/Omarchy-IBus"
 CSS_PATH = THEME_DIR / "gtk-3.0/gtk.css"
 BG_PATH = THEME_DIR / "preedit-bg"
 
-# Highlight colors for the selected candidate, fixed by user request.
-SELECTED_BG_OVERRIDE = "#e6f0fc"
-SELECTED_FG_OVERRIDE = "#000000"
+# Candidate highlight and card colours are derived from the active Omarchy
+# theme, with the selected-candidate text picked for WCAG contrast (>= 4.5:1)
+# against its background so it is never unreadable.
+
+def _channel(value: float) -> float:
+    return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def _relative_luminance(hex_color: str) -> float:
+    r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    r, g, b = _channel(r), _channel(g), _channel(b)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(a: str, b: str) -> float:
+    la, lb = _relative_luminance(a), _relative_luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def readable_text_on(bg: str, *candidates: str) -> str:
+    """Return the candidate that reads best on bg (largest contrast)."""
+    return max(candidates, key=lambda c: _contrast(c, bg))
+
+
+def _blend_accent(bg: str, accent: str, amount: float = 0.12) -> str:
+    """Tint bg with accent so the selected-candidate highlight stays subtle
+    in both light and dark themes while clearly differing from the card."""
+    br, bg_, bb = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
+    ar, ag, ab = (int(accent[i:i + 2], 16) for i in (1, 3, 5))
+    mix = lambda s, d: int(round(s + (d - s) * amount))
+    return "#{:02x}{:02x}{:02x}".format(mix(br, ar), mix(bg_, ag), mix(bb, ab))
 
 CURRENT_COLORS = HOME / ".local/state/omarchy/current/theme/colors.toml"
 FALLBACK_COLORS = [
@@ -65,7 +94,8 @@ def load_colors() -> dict[str, str]:
     return colors
 
 
-def build_css(c: dict[str, str]) -> str:
+def build_css(c: dict[str, str]) -> tuple[str, str, float]:
+    """Return (css, card_hex, selected_text_contrast)."""
     # Derive the few shades Omarchy does not expose directly from the active
     # palette so light and dark themes both look coherent.
     mode = "light"
@@ -80,11 +110,15 @@ def build_css(c: dict[str, str]) -> str:
     foreground = c["foreground"]
     selection = c.get("selection", c.get("darker_background", "#cdced0"))
     selection_fg = c.get("selection_foreground", background)
-    selected_bg = SELECTED_BG_OVERRIDE
-    selected_fg = SELECTED_FG_OVERRIDE
     # The card is slightly lifted from the background; in dark mode it is
     # the theme's lighter surface, in light mode a near-white.
     card = c.get("lighter_background", background) if mode == "dark" else "#fafbfc"
+    # The selected candidate: a tint of the theme accent, with text picked
+    # for >= 4.5:1 contrast so it is always readable.
+    selected_bg = _blend_accent(card, accent)
+    selected_fg = readable_text_on(selected_bg, "#000000", foreground,
+                                   "#ffffff", background)
+    selected_contrast = _contrast(selected_fg, selected_bg)
     border = c.get("darker_background", selection)
     separator = c.get("selection", border)
     hover = selection
@@ -204,23 +238,39 @@ window.background {{
 #IBusCandidate image {{
   color: {accent};
 }}
-""", card
+""", card, selected_contrast
 
 
 def main() -> int:
     try:
         colors = load_colors()
-        css, card = build_css(colors)
+        css, card, selected_contrast = build_css(colors)
     except Exception as e:
         print(f"update-ibus-theme: {e}", file=sys.stderr)
         return 1
     if "--print" in sys.argv[1:]:
-        print(f"card={card} accent={colors.get('accent')} background={colors['background']} foreground={colors['foreground']}")
+        print(f"card={card} background={colors['background']} "
+              f"foreground={colors['foreground']} "
+              f"selected_fg_contrast={selected_contrast:.2f}:1")
         return 0
     THEME_DIR.mkdir(parents=True, exist_ok=True)
     CSS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    bg_text = card.lstrip("#") + "\n"
+    # Do not rewrite identical files: callers (the theme-set hook) use this
+    # to skip restarting IBus when the theme colours did not change.
+    try:
+        old_css = CSS_PATH.read_text()
+    except OSError:
+        old_css = None
+    try:
+        old_bg = BG_PATH.read_text()
+    except OSError:
+        old_bg = None
+    if old_css == css and old_bg == bg_text:
+        print("unchanged")
+        return 0
     CSS_PATH.write_text(css)
-    BG_PATH.write_text(card.lstrip("#") + "\n")
+    BG_PATH.write_text(bg_text)
     print(f"wrote {CSS_PATH} (card {card})")
     return 0
 

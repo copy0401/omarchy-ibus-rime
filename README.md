@@ -17,7 +17,7 @@ An Omarchy / Hyprland integration for IBus and ibus-rime. It includes a bar widg
 - Bar state indicator: **ㄓ** for Rime Chinese mode, **Ａ** for Rime ASCII mode, and **…** while IBus is unavailable or Rime is deploying.
 - Left click toggles Rime’s own `InputMode` property; it does not switch to a separate English engine.
 - Right click opens `~/.config/ibus/rime`; middle click deploys Rime in the running engine.
-- GTK3 candidate-window theme generated from the active Omarchy theme.
+- GTK3 candidate-window theme generated from the active Omarchy theme. Card, text, border, buttons and the selected-candidate highlight all derive from the current theme’s `colors.toml`; the highlight is a subtle tint of the theme accent and its text is chosen for at least 4.5:1 WCAG contrast, so it stays readable on light and dark themes.
 - Three optional LD_PRELOAD shims for panel timing and candidate/preedit appearance.
 - Vertical Rime candidate list enabled by default; set `RIME_VERTICAL=0` for horizontal candidates.
 - English, Traditional Chinese, and Simplified Chinese widget strings.
@@ -98,6 +98,7 @@ The installer creates `~/.local/bin/ibus`, which preloads the shims before execu
 - **Right click** opens the Rime user directory.
 - **Middle click** deploys and reloads Rime in the running engine.
 - **Super+I** also toggles Rime Chinese/ASCII mode.
+- **Super+Shift+I** restarts the whole IBus stack (daemon, panel, and the Rime engine). Use it when typing stops working after a theme change or an IBus hiccup: it restarts IBus in place and re-enables the Rime engine, without touching Rime user data.
 - Open **Settings → Keyboard → Input method** to launch `ibus-setup`.
 
 The installer configures IBus to start with `ibus start --type wayland`, writes IBus environment variables, sets vertical candidates by default, generates the GTK3 theme, and adds managed Hyprland configuration blocks. Environment changes may require logging out and back in.
@@ -110,7 +111,7 @@ The installer backs up files it edits with `.bak.<timestamp>`. The main location
 - `~/.local/lib/ibus-*.so`, `~/.local/bin/ibus`, `~/.local/bin/ibus-setup`, and `~/.local/bin/ibus-rime-ctl`.
 - Hyprland autostart, window rules, and the `Super+I` binding; uwsm input-method environment settings.
 - `/etc/environment.d/99-ibus.conf` when permissions allow (otherwise the installer warns and retains the user-session settings).
-- `~/.local/share/themes/Omarchy-IBus/` and a theme-set hook.
+- `~/.local/share/themes/Omarchy-IBus/` and a theme-set hook. The hook regenerates the GTK3 theme when the Omarchy theme changes and restarts IBus only if the generated colors actually changed.
 - `~/.config/ibus/rime/ibus_rime.custom.yaml` for vertical candidates.
 
 The installer does not remove `~/.config/ibus/rime/` or user dictionaries. By default it removes fcitx5 packages, but keeps `librime` and `librime-data`.

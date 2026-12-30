@@ -17,7 +17,7 @@
 - bar 狀態圖示：Rime 中文模式顯示 **ㄓ**、Rime ASCII 模式顯示 **Ａ**；IBus 未執行或 Rime 部署中顯示 **…**。
 - 左鍵透過 Rime 自己的 `InputMode` 屬性切換，不會改用另一個英文輸入法引擎。
 - 右鍵開啟 `~/.config/ibus/rime`；中鍵在執行中的引擎部署 Rime。
-- 根據目前 Omarchy 主題產生 GTK3 候選視窗主題。
+- 根據目前 Omarchy 主題產生 GTK3 候選視窗主題。卡片、文字、外框、按鈕與選中候選字高亮都取自目前主題的 `colors.toml`；高亮是主題 accent 的淡色，其文字會依 WCAG 至少 4.5:1 的對比度挑選，在淺色與深色主題下都可讀。
 - 三個可選的 LD_PRELOAD shim，用於候選視窗計時與候選字／編碼區外觀。
 - 預設使用直向 Rime 候選清單；設定 `RIME_VERTICAL=0` 可改成橫向。
 - widget 字串支援英文、繁體中文和簡體中文。
@@ -98,6 +98,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
 - **右鍵**開啟 Rime 使用者目錄。
 - **中鍵**在執行中的引擎部署並重新載入 Rime。
 - **Super+I** 也可切換 Rime 中文／ASCII 模式。
+- **Super+Shift+I** 重新啟動整個 IBus 堆疊（daemon、候選面板與 Rime 引擎）。當切換主題後或 IBus 異常導致無法輸入時使用：它會原地重啟 IBus 並重新啟用 Rime 引擎，不會動到 Rime 使用者資料。
 - 選擇 **設定 → 鍵盤 → 輸入法** 可開啟 `ibus-setup`。
 
 安裝程式會設定登入時以 `ibus start --type wayland` 啟動 IBus、寫入 IBus 環境變數、預設啟用直向候選清單、產生 GTK3 主題，並在 Hyprland 設定中加入受管理的區塊。環境變數可能要登出再登入才會完整生效。
@@ -110,7 +111,7 @@ cc -shared -fPIC -O2 -Wall -Wextra \
 - `~/.local/lib/ibus-*.so`、`~/.local/bin/ibus`、`~/.local/bin/ibus-setup` 和 `~/.local/bin/ibus-rime-ctl`。
 - Hyprland autostart、視窗規則、`Super+I` 綁定，以及 uwsm 輸入法環境設定。
 - 權限允許時寫入 `/etc/environment.d/99-ibus.conf`；若無法寫入，安裝程式會警告，但仍保留使用者工作階段設定。
-- `~/.local/share/themes/Omarchy-IBus/` 和主題切換 hook。
+- `~/.local/share/themes/Omarchy-IBus/` 和主題切換 hook。換主題時 hook 會重生 GTK3 主題，且只在實際顏色變更時才重啟 IBus。
 - `~/.config/ibus/rime/ibus_rime.custom.yaml`，用來設定直向候選清單。
 
 安裝程式不會移除 `~/.config/ibus/rime/` 或使用者詞庫。預設會移除 fcitx5 套件，但保留 `librime` 和 `librime-data`。
