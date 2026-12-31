@@ -19,10 +19,9 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ID="copy0401.ibus-rime"
 PLUGIN_DIR="$HOME/.config/omarchy/plugins/$PLUGIN_ID"
-THEME_NAME="Omarchy-IBus"
-THEME_DIR="$HOME/.local/share/themes/$THEME_NAME"
-SHIM_DIR="$HOME/.local/lib"
 BIN_DIR="$HOME/.local/bin"
+SHIM_DIR="$HOME/.local/lib"
+THEME_DIR="$HOME/.local/share/themes/Omarchy-IBus"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 NO_PACKAGES=0
@@ -160,31 +159,12 @@ remove_fcitx5() {
 }
 
 install_shims() {
-  say "Building LD_PRELOAD shims"
-  mkdir -p "$SHIM_DIR"
-  cc -shared -fPIC -O2 -Wall -Wextra \
-    -o "$SHIM_DIR/ibus-low-latency.so" "$HERE/assets/ibus-low-latency.c" -ldl
-  cc -shared -fPIC -O2 -Wall -Wextra \
-    -o "$SHIM_DIR/ibus-rime-no-bg.so" "$HERE/assets/ibus-rime-no-bg.c" -ldl
-  cc -shared -fPIC -O2 -Wall -Wextra \
-    -o "$SHIM_DIR/ibus-candidate-round.so" \
-    "$HERE/assets/ibus-candidate-round.c" \
-    $(pkg-config --cflags --libs gtk+-3.0 pango)
+  say "Installing wrappers and control command"
 
   mkdir -p "$BIN_DIR"
   backup_file "$BIN_DIR/ibus"
   cat > "$BIN_DIR/ibus" <<'EOF'
 #!/bin/sh
-# Preload IBus shims:
-#  - low-latency: clamp IBus GTK3's cancellable Wayland debounce to 5ms
-#  - rime-no-bg: use the card color instead of ibus-rime's #d4d4d4 preedit bg
-#  - candidate-round: draw the selected candidate highlight via CSS (rounded)
-for name in ibus-low-latency.so ibus-rime-no-bg.so ibus-candidate-round.so; do
-    SHIM="$HOME/.local/lib/$name"
-    if [ -f "$SHIM" ]; then
-        export LD_PRELOAD="$SHIM${LD_PRELOAD:+:$LD_PRELOAD}"
-    fi
-done
 exec /usr/bin/ibus "$@"
 EOF
   chmod +x "$BIN_DIR/ibus"
@@ -354,36 +334,6 @@ o.bind("SUPER + SHIFT + I", "IBus restart", "ibus-rime-ctl restart")
 '
 }
 
-install_theme() {
-  say "Generating IBus theme from active Omarchy theme"
-  "$HERE/assets/update-ibus-theme.py"
-  gsettings set org.freedesktop.ibus.panel custom-theme "$THEME_NAME"
-  gsettings set org.freedesktop.ibus.panel use-custom-theme true
-  gsettings set org.freedesktop.ibus.panel use-custom-font false
-
-  # Keep the IBus theme in sync on future theme changes. The candidate-round
-  # shim hot-reloads the CSS file, so no IBus restart is needed on a theme
-  # switch. The helper also regenerates the CSS when colors.toml changes.
-  local hooks_dir="$HOME/.config/omarchy/hooks/theme-set.d"
-  local hooks_bak="$HOME/.config/omarchy/hooks/.backups"
-  mkdir -p "$hooks_dir" "$hooks_bak"
-  # Omarchy runs every file in theme-set.d on each theme switch, so stale
-  # .bak.* hook copies (which used to restart IBus) must never stay there.
-  # Move any leftovers out of the live directory before installing ours.
-  find "$hooks_dir" -maxdepth 1 -name '*.bak.*' -exec mv -f {} "$hooks_bak/" \; 2>/dev/null || true
-  backup_file "$hooks_dir/50-ibus-theme"
-  # Move the backup outside the hook directory too.
-  mv -f "$hooks_dir/50-ibus-theme.bak."* "$hooks_bak/" 2>/dev/null || true
-  cat > "$hooks_dir/50-ibus-theme" <<EOF
-#!/bin/bash
-# Regenerate the IBus candidate theme after an Omarchy theme change.
-# The candidate-round shim watches gtk.css and hot-reloads it, so no IBus
-# restart is needed (restarting would drop live input for a few seconds).
-"$PLUGIN_DIR/assets/update-ibus-theme.py" >/dev/null 2>&1 || true
-EOF
-  chmod +x "$hooks_dir/50-ibus-theme"
-}
-
 install_menu() {
   say "Overriding Omarchy menu input method entry"
   local menu="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
@@ -429,7 +379,6 @@ install_plugin() {
     mkdir -p "$PLUGIN_DIR"
     find "$HERE" -mindepth 1 -maxdepth 1 ! -name .git -exec cp -a {} "$PLUGIN_DIR/" \;
   fi
-  chmod +x "$PLUGIN_DIR/assets/update-ibus-theme.py"
   if command -v omarchy >/dev/null 2>&1; then
     omarchy plugin validate "$PLUGIN_DIR" >/dev/null
     say "Enabling plugin on the bar"
@@ -505,18 +454,14 @@ uninstall_all() {
   fi
 
   rm -f "$HOME/.local/bin/ibus" "$HOME/.local/bin/ibus-setup" "$HOME/.local/bin/ibus-rime-ctl"
-  rm -f "$SHIM_DIR/ibus-low-latency.so" "$SHIM_DIR/ibus-rime-no-bg.so" \
-        "$SHIM_DIR/ibus-candidate-round.so"
-  # Leftovers from the earliest layout, where shim sources lived in
-  # ~/.local/src; remove the stale copies if they are still there.
-  rm -f "$HOME/.local/src/ibus-low-latency/ibus-low-latency.c"
-  rm -f "$HOME/.local/src/ibus-rime-no-bg/ibus-rime-no-bg.c"
-  rmdir --ignore-fail-on-non-empty "$HOME/.local/src/ibus-low-latency" "$HOME/.local/src/ibus-rime-no-bg" 2>/dev/null || true
-
+  # Remove shims and the generated theme left by earlier versions of this
+  # installer; the slimmed-down installer no longer creates them.
+  rm -f "$SHIM_DIR"/ibus-*.so
   rm -f "$HOME/.config/omarchy/hooks/theme-set.d/50-ibus-theme"
   rm -rf "$THEME_DIR"
   gsettings reset org.freedesktop.ibus.panel custom-theme 2>/dev/null || true
   gsettings reset org.freedesktop.ibus.panel use-custom-theme 2>/dev/null || true
+  gsettings reset org.freedesktop.ibus.panel use-custom-font 2>/dev/null || true
 
   # Remove the vertical-candidate override if this plugin wrote it.
   local rime_custom="$HOME/.config/ibus/rime/ibus_rime.custom.yaml"
@@ -556,8 +501,7 @@ if [ "$UNINSTALL" = 1 ]; then
   exit 0
 fi
 
-[ -f "$HERE/assets/ibus-low-latency.c" ] || die "Run install.sh from the plugin folder"
-command -v cc >/dev/null 2>&1 || die "gcc/cc is required to build the LD_PRELOAD shims"
+[ -f "$HERE/assets/ibus-rime-ctl.py" ] || die "Run install.sh from the plugin folder"
 
 confirm_install
 
@@ -575,11 +519,9 @@ install_env
 install_hypr
 install_menu
 install_plugin
-install_theme
 configure_rime_vertical
 start_ibus
 
 say "Done. Verify with:"
 printf '    ibus engine              # expect rime\n'
 printf '    pgrep -a -f ibus\n'
-printf '    grep -o ibus-low-latency.so /proc/$(pgrep -x ibus-ui-gtk3)/maps\n'

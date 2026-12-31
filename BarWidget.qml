@@ -20,9 +20,7 @@ import qs.Ui
 //                  rebuilds and reloads Rime in the running engine
 //
 // Related files outside this directory (see README.md for the full setup):
-//   ~/.local/share/themes/Omarchy-IBus/gtk-3.0/gtk.css  active IBus GTK3 theme
-//   ~/.local/lib/ibus-*.so                              compiled shims from assets/
-//   ~/.local/bin/ibus, ~/.local/bin/ibus-setup          wrappers (LD_PRELOAD shims)
+//   ~/.local/bin/ibus-rime-ctl                          control command
 //   ~/.config/hypr/{autostart,hyprland,bindings}.lua    autostart / rules / Super+I
 //   /etc/environment.d/99-ibus.conf, ~/.config/uwsm/env.d/50-omarchy-input-method
 BarWidget {
