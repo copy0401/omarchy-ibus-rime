@@ -91,8 +91,9 @@ RIME_VERTICAL=0 ./install.sh      # 横向候选
 
 - `~/.config/omarchy/plugins/copy0401.ibus-rime/` 与 Omarchy shell 插件设置。
 - `~/.local/bin/ibus`（预加载 shim 的 wrapper）、`ibus-setup`、`ibus-rime-ctl`。
-- Hyprland autostart、窗口规则、`Super+I` 绑定；uwsm 环境变量；`/etc/environment.d/99-ibus.conf`（权限允许时）。
+- Hyprland autostart、窗口规则、`Super+I` 绑定。
 - `~/.config/ibus/rime/ibus_rime.custom.yaml`（竖向候选）。
+- **移除** `/etc/environment.d/99-ibus.conf` 与 `~/.config/uwsm/env.d/` 里的 `GTK_IM_MODULE`／`QT_IM_MODULE`／`XMODIFIERS`／`SDL_IM_MODULE`／`GLFW_IM_MODULE`／`INPUT_METHOD`（旧版安装程序写入的）：Wayland 模式的 IBus 不需要这些变量。GTK／Qt 应用走原生 Wayland `text-input` 协议，Hyprland 再通过 `input-method-v2` 协议转发给 IBus。设置这些变量反而会把应用推回旧式 IM module 路径。
 
 卸载时会一并清理旧版（`main` 分支）安装留下的 shim（`~/.local/lib/ibus-*.so`）、
 主题（`~/.local/share/themes/Omarchy-IBus/`）与主题 hook，并重置相关 gsettings。

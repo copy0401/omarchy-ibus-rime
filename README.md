@@ -97,8 +97,9 @@ RIME_VERTICAL=0 ./install.sh      # horizontal candidates
 
 - `~/.config/omarchy/plugins/copy0401.ibus-rime/` and the Omarchy shell plugin/bar configuration.
 - `~/.local/bin/ibus` (preload wrapper), `ibus-setup`, `ibus-rime-ctl`.
-- Hyprland autostart, window rules, the `Super+I` binding; uwsm env vars; `/etc/environment.d/99-ibus.conf` when permissions allow.
+- Hyprland autostart, window rules, the `Super+I` binding.
 - `~/.config/ibus/rime/ibus_rime.custom.yaml` (vertical candidates).
+- **Removes** `GTK_IM_MODULE`/`QT_IM_MODULE`/`XMODIFIERS`/`SDL_IM_MODULE`/`GLFW_IM_MODULE`/`INPUT_METHOD` from `/etc/environment.d/99-ibus.conf` and `~/.config/uwsm/env.d/` (written by earlier versions): Wayland-mode IBus needs none of them. GTK and Qt apps use the native Wayland `text-input` protocol, and Hyprland forwards to IBus over the `input-method-v2` protocol. Setting those variables would only push apps onto the legacy IM-module paths.
 
 Uninstalling also cleans up leftovers from earlier (`main`-branch) installs:
 the shims (`~/.local/lib/ibus-*.so`), the generated theme

@@ -188,42 +188,26 @@ EOF
   install -m 755 "$HERE/assets/ibus-rime-ctl.py" "$BIN_DIR/ibus-rime-ctl"
 }
 
-install_env() {
-  say "Writing IBus environment variables"
-  local env_content
-  env_content=$(cat <<'EOF'
-GTK_IM_MODULE=wayland
-QT_IM_MODULES=wayland;ibus
-QT_IM_MODULE=ibus
-XMODIFIERS=@im=ibus
-SDL_IM_MODULE=ibus
-GLFW_IM_MODULE=ibus
-INPUT_METHOD=ibus
-EOF
-)
+remove_env() {
+  # IBus in Wayland mode needs no GTK_IM_MODULE/QT_IM_MODULE/XMODIFIERS:
+  # GTK/Qt apps talk the native Wayland text-input protocol and Hyprland
+  # forwards to ibus via the input-method-v2 protocol. Set those variables
+  # would only force the (worse) IBus IM-module paths, so remove any that
+  # earlier versions of this installer wrote.
+  say "Removing IBus IM environment variables (native Wayland text-input)"
   local system_env="/etc/environment.d/99-ibus.conf"
-  if [ -w /etc/environment.d ] || [ -e "$system_env" ] && [ -w "$system_env" ]; then
-    printf '%s\n' "$env_content" > "$system_env"
-  elif [ ! -e "$system_env" ] || ! cmp -s <(printf '%s\n' "$env_content") "$system_env" 2>/dev/null; then
-    if [ "$(id -u)" = 0 ]; then
-      mkdir -p /etc/environment.d
-      printf '%s\n' "$env_content" > "$system_env"
+  if [ -f "$system_env" ]; then
+    if [ -w "$system_env" ]; then
+      rm -f "$system_env"
     elif command -v pkexec >/dev/null 2>&1; then
-      say "Writing $system_env (needs admin)"
-      mkdir -p /tmp/opencode
-      local tmp; tmp="$(mktemp)"
-      printf '%s\n' "$env_content" > "$tmp"
-      pkexec install -Dm644 "$tmp" "$system_env" || warn "Could not write $system_env; user uwsm env is still installed"
-      rm -f "$tmp"
-    else
-      warn "Could not write $system_env (no root); user uwsm env is still installed"
+      pkexec rm -f "$system_env" || warn "Could not remove $system_env"
     fi
   fi
 
   local uwsm_env="$HOME/.config/uwsm/env.d/50-omarchy-input-method"
   remove_block "$uwsm_env" "cc.ibus-rime"
-  # Drop old unmarked IBus exports/comments from earlier manual setups before
-  # adding the managed block, so variables are not duplicated.
+  remove_block "$uwsm_env" "$PLUGIN_ID"
+  # Also strip unmarked IBus exports from earlier manual setups.
   if [ -f "$uwsm_env" ]; then
     /usr/bin/python3 - "$uwsm_env" <<'PY'
 import re, sys
@@ -243,15 +227,6 @@ for line in text.splitlines():
 p.write_text("\n".join(out).rstrip() + "\n")
 PY
   fi
-  upsert_block "$uwsm_env" \
-"export GTK_IM_MODULE=wayland
-export QT_IM_MODULES=\"wayland;ibus\"
-export QT_IM_MODULE=ibus
-export XMODIFIERS=@im=ibus
-export SDL_IM_MODULE=ibus
-export GLFW_IM_MODULE=ibus
-export INPUT_METHOD=ibus
-"
 }
 
 install_hypr() {
@@ -524,7 +499,7 @@ else
 fi
 
 install_shims
-install_env
+remove_env
 install_hypr
 install_menu
 install_plugin
