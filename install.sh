@@ -176,7 +176,7 @@ install_shims() {
   cat > "$BIN_DIR/ibus" <<'EOF'
 #!/bin/sh
 # Preload IBus shims:
-#  - panel debounce: preserve IBus GTK3's cancellable 100ms Wayland interval
+#  - low-latency: clamp IBus GTK3's cancellable Wayland debounce to 5ms
 #  - rime-no-bg: use the card color instead of ibus-rime's #d4d4d4 preedit bg
 #  - candidate-round: draw the selected candidate highlight via CSS (rounded)
 for name in ibus-low-latency.so ibus-rime-no-bg.so ibus-candidate-round.so; do
@@ -505,7 +505,10 @@ uninstall_all() {
   fi
 
   rm -f "$HOME/.local/bin/ibus" "$HOME/.local/bin/ibus-setup" "$HOME/.local/bin/ibus-rime-ctl"
-  rm -f "$SHIM_DIR/ibus-low-latency.so" "$SHIM_DIR/ibus-rime-no-bg.so"
+  rm -f "$SHIM_DIR/ibus-low-latency.so" "$SHIM_DIR/ibus-rime-no-bg.so" \
+        "$SHIM_DIR/ibus-candidate-round.so"
+  # Leftovers from the earliest layout, where shim sources lived in
+  # ~/.local/src; remove the stale copies if they are still there.
   rm -f "$HOME/.local/src/ibus-low-latency/ibus-low-latency.c"
   rm -f "$HOME/.local/src/ibus-rime-no-bg/ibus-rime-no-bg.c"
   rmdir --ignore-fail-on-non-empty "$HOME/.local/src/ibus-low-latency" "$HOME/.local/src/ibus-rime-no-bg" 2>/dev/null || true

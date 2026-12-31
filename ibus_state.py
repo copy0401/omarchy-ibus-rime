@@ -19,7 +19,7 @@ property broadcasts on the daemon's private bus.
               then ping the engine until it reports a real InputMode again
               (ibus-rime leaves the Maintenance property set until the next
               key event / new session)
-  * query   - re-emit the current state
+  * query   - re-emit the current state to connected clients
 
 The bar builds one widget per monitor, so one process becomes the leader (it
 owns the IBus connection and a local UNIX socket); any other instance is a
@@ -353,7 +353,7 @@ def leader_main():
         elif cmd == "deploy":
             deploy_rime()
         elif cmd == "query":
-            recompute()
+            emit()
 
     def on_stdin(_ch, _cond):
         line = sys.stdin.readline()
@@ -410,17 +410,16 @@ def leader_main():
     # mtime poll is more reliable than Gio.FileMonitor on this directory, so
     # poll every 500 ms and regenerate the light/dark theme files when it
     # changes. The candidate-round shim hot-reloads gtk.css; IBus is not
-    # restarted and live input is never interrupted.
+    # restarted and live input is not interrupted.
     THEME_COLORS = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
     last_mtime = [0.0]
     theme_debounce = [0]
 
     def regenerate_theme():
         # Regenerate the IBus GTK3 theme from the new colors.toml as soon as
-        # it changes. The restart itself is handled by the theme-set hook (and
-        # by the candidate-round shim's CSS hot-reload), so the panel is never
-        # left dead. Running the generator here just keeps the files fresh the
-        # moment the theme changes instead of waiting for Omarchy's hooks.
+        # it changes. The theme-set hook does the same on its own schedule;
+        # the candidate-round shim hot-reloads gtk.css, and no IBus restart is
+        # involved here.
         try:
             subprocess.run(
                 [str(Path.home() /
@@ -439,7 +438,8 @@ def leader_main():
         except OSError:
             return True
         if last_mtime[0] and mtime != last_mtime[0]:
-            # Give Omarchy a moment to finish writing the file before restart.
+            # Give Omarchy a moment to finish writing the file before
+            # regenerating the CSS.
             if not theme_debounce[0]:
                 theme_debounce[0] = GLib.timeout_add(400, regenerate_theme)
         last_mtime[0] = mtime

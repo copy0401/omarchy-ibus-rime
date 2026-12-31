@@ -83,7 +83,10 @@ static guint32 theme_hex(const char *filename, guint32 fallback) {
     return (guint32)value;
 }
 
-/* ---- CSS hot reload ------------------------------------------------ */
+/* ---- CSS hot reload ------------------------------------------------
+ * The theme generator rewrites gtk.css on every Omarchy theme change; the
+ * provider below re-loads it and resets styles so the candidate window
+ * follows the new palette without restarting IBus. */
 
 static GtkCssProvider *css_provider = NULL;
 static guint reload_debounce_id = 0;
@@ -161,6 +164,8 @@ static void on_css_changed(GFileMonitor *monitor,
             timing_init();
             if (timing_enabled)
                 last_css_mtime_us = g_get_monotonic_time();
+            /* Coalesce the bursts of events a rewrite produces into one
+             * reload after the writer has settled. */
             schedule_reset();
         }
     }
@@ -341,6 +346,27 @@ static gboolean is_number_label(GtkWidget *label) {
 static GtkWidget *selected_label = NULL;
 static GtkWidget *selected_num_label = NULL;
 
+/* Clear the highlight classes from the previously selected candidate and its
+ * number label. Safe to call with either pointer NULL. */
+static void clear_selected_classes(void) {
+    if (selected_label) {
+        GtkStyleContext *ctx = gtk_widget_get_style_context(selected_label);
+        gtk_style_context_remove_class(ctx, "ibus-selected");
+        selected_label = NULL;
+    }
+    if (selected_num_label) {
+        GtkStyleContext *ctx =
+            gtk_widget_get_style_context(selected_num_label);
+        gtk_style_context_remove_class(ctx, "ibus-selected-num");
+        selected_num_label = NULL;
+    }
+}
+
+/* The panel's selected candidate carries a Pango BACKGROUND attribute, which
+ * always paints a sharp rectangle. Intercept gtk_label_set_attributes():
+ * strip that attribute and move the highlight to the CSS "ibus-selected"
+ * class (rounded frame), with the text colour from the selected-fg mapping
+ * so it follows light/dark theme switches. */
 void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
     static void (*real)(GtkLabel *, PangoAttrList *) = NULL;
     if (!real)
@@ -367,16 +393,8 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
     gboolean selected = attrs_have_background(attrs);
 
     if (selected) {
-        if (selected_label && selected_label != widget) {
-            GtkStyleContext *old_ctx =
-                gtk_widget_get_style_context(selected_label);
-            gtk_style_context_remove_class(old_ctx, "ibus-selected");
-            if (selected_num_label) {
-                GtkStyleContext *num_ctx =
-                    gtk_widget_get_style_context(selected_num_label);
-                gtk_style_context_remove_class(num_ctx, "ibus-selected-num");
-            }
-        }
+        if (selected_label && selected_label != widget)
+            clear_selected_classes();
         selected_label = widget;
 
         if (!attrs)
@@ -402,21 +420,17 @@ void gtk_label_set_attributes(GtkLabel *label, PangoAttrList *attrs) {
             gtk_style_context_add_class(num_ctx, "ibus-selected-num");
         }
     } else {
-        if (selected_label == widget) {
-            selected_label = NULL;
-            if (selected_num_label) {
-                GtkStyleContext *num_ctx =
-                    gtk_widget_get_style_context(selected_num_label);
-                gtk_style_context_remove_class(num_ctx, "ibus-selected-num");
-                selected_num_label = NULL;
-            }
-        }
+        if (selected_label == widget)
+            clear_selected_classes();
         gtk_style_context_remove_class(ctx, "ibus-selected");
     }
 
     real(label, attrs);
 }
 
+/* The look-up-table window packs [state label, prev button, next button] in
+ * one horizontal box; move the state label after the buttons so the paging
+ * controls sit at the end. */
 void gtk_box_pack_start(GtkBox *box,
                         GtkWidget *child,
                         gboolean expand,
@@ -446,6 +460,8 @@ void gtk_box_pack_start(GtkBox *box,
     g_list_free(children);
 }
 
+/* Tag number labels with "ibus-candidate-num" (and keep margins compact) as
+ * the panel writes their text. */
 void gtk_label_set_text(GtkLabel *label, const gchar *str) {
     static void (*real)(GtkLabel *, const gchar *) = NULL;
     if (!real)

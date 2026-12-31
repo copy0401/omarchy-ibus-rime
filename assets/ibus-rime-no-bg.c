@@ -8,10 +8,16 @@
  *   RIME_COLOR_BLACK  0x000000  preedit/aux foreground (on the light bg)
  *
  * The theme generator (assets/update-ibus-theme.py) writes:
- *   $HOME/.local/share/themes/Omarchy-IBus/preedit-bg  card background hex
- *   $HOME/.local/share/themes/Omarchy-IBus/preedit-fg  readable text hex
- * The engine binary only replaces the exact constants above, so the selected
- * candidate highlight (set elsewhere) is left untouched.
+ *   $HOME/.local/share/themes/Omarchy-IBus/preedit-bg   card background hex
+ *   $HOME/.local/share/themes/Omarchy-IBus/preedit-fg   readable text hex
+ *   $HOME/.local/share/themes/Omarchy-IBus/candidate-fg candidate text hex
+ *
+ * The colour files are re-read on every attribute creation, so the engine
+ * picks up a regenerated theme without a restart. Only the exact hard-coded
+ * constants above are replaced; the selected-candidate highlight is styled
+ * by the ibus-candidate-round shim instead and stays untouched here.
+ *
+ * Only affects ibus-engine-rime.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -19,6 +25,20 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
+
+/* Where update-ibus-theme.py writes the active colour mappings. */
+static const char *theme_dir(void) {
+    static char dir[1024];
+    static int initialized = 0;
+    if (!initialized) {
+        const char *home = getenv("HOME");
+        if (home)
+            snprintf(dir, sizeof(dir),
+                     "%s/.local/share/themes/Omarchy-IBus", home);
+        initialized = 1;
+    }
+    return dir[0] ? dir : NULL;
+}
 
 typedef unsigned int guint;
 typedef void *gpointer;
@@ -29,7 +49,9 @@ typedef gpointer (*attr_foreground_new_fn)(guint color,
                                            guint start_index,
                                            guint end_index);
 
-static int is_rime_engine(void) {
+/* The engine binary's comm is truncated to 15 chars (TASK_COMM_LEN - 1),
+ * so compare "ibus-engine-rim". */
+static int is_ibus_ui_rime_engine(void) {
     static int cached = -1;
     if (cached < 0) {
         char comm[16] = {0};
@@ -41,39 +63,28 @@ static int is_rime_engine(void) {
     return cached;
 }
 
-static guint read_hex_file(const char *filename, guint fallback) {
-    const char *home = getenv("HOME");
-    char path[1024];
-    char buf[32];
-    unsigned long value = 0;
-    FILE *f = NULL;
+/* Read one "<name>" mapping file (a bare hex colour, with or without a
+ * leading '#'). Called on every attribute creation, so keep it cheap. */
+static guint read_hex_file(const char *name, guint fallback) {
+    char path[1024], buf[32];
+    unsigned long value = fallback;
+    FILE *f;
+    const char *dir = theme_dir();
 
-    if (!home)
-        return fallback;
-    if (snprintf(path, sizeof(path),
-                 "%s/.local/share/themes/Omarchy-IBus/%s",
-                 home, filename) >= (int)sizeof(path))
+    if (!dir ||
+        snprintf(path, sizeof(path), "%s/%s", dir, name) >= (int)sizeof(path))
         return fallback;
     f = fopen(path, "r");
     if (!f)
         return fallback;
     if (fgets(buf, sizeof(buf), f)) {
         char *end = NULL;
-        if (buf[0] == '#')
-            value = strtoul(buf + 1, &end, 16);
-        else
-            value = strtoul(buf, &end, 16);
-        if (!end || end == buf || value > 0xffffff)
+        value = strtoul(buf[0] == '#' ? buf + 1 : buf, &end, 16);
+        if (end == buf || value > 0xffffff)
             value = fallback;
-    } else {
-        value = fallback;
     }
     fclose(f);
     return (guint)value;
-}
-
-static guint theme_candidate_text_color(void) {
-    return read_hex_file("candidate-fg", 0x00000000);
 }
 
 gpointer ibus_attr_background_new(guint color,
@@ -83,7 +94,7 @@ gpointer ibus_attr_background_new(guint color,
     if (!real)
         real = (attr_background_new_fn)dlsym(RTLD_NEXT,
                                              "ibus_attr_background_new");
-    if (is_rime_engine() && color == 0x00d4d4d4)
+    if (is_ibus_ui_rime_engine() && color == 0x00d4d4d4)
         color = read_hex_file("preedit-bg", 0x00fafbfc);
     return real(color, start_index, end_index);
 }
@@ -95,12 +106,10 @@ gpointer ibus_attr_foreground_new(guint color,
     if (!real)
         real = (attr_foreground_new_fn)dlsym(RTLD_NEXT,
                                              "ibus_attr_foreground_new");
-    if (is_rime_engine() &&
-        (color == 0x00000000 || color == 0x00606060)) {
-        if (color == 0x00000000)
-            color = read_hex_file("preedit-fg", 0x00000000);
-        else
-            color = theme_candidate_text_color();
-    }
+    if (is_ibus_ui_rime_engine() &&
+        (color == 0x00000000 || color == 0x00606060))
+        color = read_hex_file(color == 0x00000000 ? "preedit-fg"
+                                                  : "candidate-fg",
+                              color);
     return real(color, start_index, end_index);
 }

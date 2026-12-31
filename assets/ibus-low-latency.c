@@ -1,10 +1,11 @@
 /* Aggressive low-latency setting for the IBus GTK3 Wayland candidate panel.
  *
  * ibus-ui-gtk3 uses cancellable 100 ms timers for preedit, lookup-table and
- * panel updates (ui/gtk3/candidatepanel.vala). Clamp those exact timers to 5 ms
- * for maximum responsiveness. Fast updates can expose intermediate states and
- * cause flicker when a composition is immediately cleared; use 100 ms instead
- * in PANEL_WAYLAND_DEBOUNCE_MS if stability is preferred. Do not delay GTK
+ * panel updates (ui/gtk3/candidatepanel.vala). This shim clamps 100 ms
+ * g_timeout_add_full() timers in ibus-ui-gtk3 to 5 ms for maximum
+ * responsiveness. Fast updates can expose intermediate states and cause
+ * flicker when a composition is immediately cleared; use 100 ms instead in
+ * PANEL_WAYLAND_DEBOUNCE_MS if stability is preferred. Do not delay GTK
  * show/hide calls: IBus pairs those with Wayland surface registration.
  */
 #define _GNU_SOURCE

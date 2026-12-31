@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
-import qs.Commons as Commons
 import qs.Ui
 
 // Bar widget showing the Rime input mode (ㄓ/Ａ) through the IBus property API.
@@ -21,15 +20,14 @@ import qs.Ui
 //                  rebuilds and reloads Rime in the running engine
 //
 // Related files outside this directory (see README.md for the full setup):
-//   ~/.local/share/themes/Omarchy-IBus/gtk-3.0/gtk.css  IBus-only GTK3 theme
+//   ~/.local/share/themes/Omarchy-IBus/gtk-3.0/gtk.css  active IBus GTK3 theme
+//   ~/.local/lib/ibus-*.so                              compiled shims from assets/
 //   ~/.local/bin/ibus, ~/.local/bin/ibus-setup          wrappers (LD_PRELOAD shims)
-//   ~/.local/src/ibus-low-latency, ibus-rime-no-bg      shim sources
 //   ~/.config/hypr/{autostart,hyprland,bindings}.lua    autostart / rules / Super+I
 //   /etc/environment.d/99-ibus.conf, ~/.config/uwsm/env.d/50-omarchy-input-method
 BarWidget {
   id: root
   moduleName: "copy0401.ibus-rime"
-  readonly property var fontTokens: Style.font
 
   // ---- State from the helper ------------------------------------------
   property string mode: "unknown"      // "chinese" | "ascii" | "disabled" | "unknown"
@@ -58,8 +56,11 @@ BarWidget {
     String(Qt.resolvedUrl("ibus_state.py")).replace(/^file:\/\//, "")
 
   // ---- Helper process -------------------------------------------------
-  // The helper exits when the IBus daemon is not reachable; retryTimer brings
-  // it back once the daemon appears.
+  // One leader instance owns the IBus D-Bus connection and a UNIX socket;
+  // any second instance (another monitor's bar) becomes a client that
+  // mirrors the leader's state and forwards commands, so every bar shows
+  // the same mode. The helper exits when the IBus daemon is not reachable;
+  // retryTimer brings it back once the daemon appears.
   Process {
     id: watcher
     command: ["/usr/bin/python3", root.helperPath]
@@ -111,8 +112,8 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: root.labelText
-    fontFamily: root.fontTokens.family
-    fontSize: root.fontTokens.caption
+    fontFamily: Style.font.family
+    fontSize: Style.font.caption
     horizontalMargin: 6
     dimmed: !root.ibusConnected || root.isDisabled
     tooltipText: root.tooltipText
