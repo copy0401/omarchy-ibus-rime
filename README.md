@@ -1,8 +1,6 @@
 # IBus Rime for Omarchy (slim)
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
-
-**GitHub repository:** `omarchy-ibus-rime` (`dev` branch)<br>
+**GitHub repository:** `omarchy-ibus-rime`<br>
 **Plugin ID:** `copy0401.ibus-rime`
 
 An Omarchy / Hyprland integration for IBus and ibus-rime: a bar widget for
@@ -13,8 +11,6 @@ GTK3 Wayland candidate-panel debounce from 100 ms to 5 ms so the popup appears
 right after the first keypress; remove the preload from `~/.local/bin/ibus`
 if you ever see intermediate-state flicker. Chinese input is completely
 unaffected either way.
-
-> `dev` is the slimmed-down branch; `main` keeps the theming and shim features.
 
 ## Repository layout
 
@@ -40,8 +36,8 @@ omarchy-ibus-rime/
 │                            ~/.local/lib and preloaded by ~/.local/bin/ibus:
 │                            clamps the 100 ms candidate-panel debounce
 │                            timers (ui/gtk3/candidatepanel.vala) to 5 ms
-├── i18n/                    Widget strings: en.json, zh-TW.json, zh-CN.json
-├── README.md / README.zh-TW.md / README.zh-CN.md
+├── i18n/                    Widget strings: en.json
+├── README.md
 ├── preview.png              Marketplace screenshot
 ├── MARKETPLACE_SUBMISSION.md
 ├── LICENSE                  MIT
@@ -65,7 +61,6 @@ $XDG_RUNTIME_DIR/copy0401-ibus-rime.sock            helper control socket
 - Right click opens `~/.config/ibus/rime`; middle click deploys Rime.
 - **Super+I** toggles Chinese/ASCII; **Super+Shift+I** restarts the IBus stack.
 - Vertical candidate list by default (`RIME_VERTICAL=0` for horizontal).
-- Widget strings in English, Traditional Chinese, and Simplified Chinese.
 
 ## Requirements
 
