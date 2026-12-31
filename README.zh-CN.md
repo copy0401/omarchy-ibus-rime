@@ -12,6 +12,65 @@
 
 > 目前尚未提交到 plugins.omarchy.org。本仓库正在为日后上架做准备，尚未创建上架申请。
 
+## 文件结构
+
+```
+omarchy-ibus-rime/
+├── manifest.json              Omarchy 插件清单（ID copy0401.ibus-rime，
+│                              bar widget 入口 → BarWidget.qml）
+├── BarWidget.qml              bar widget：按 helper 输出的
+│                              {"connected":bool,"mode":str} JSON 行绘制
+│                              ㄓ／Ａ／…；左键切换、右键打开 Rime 用户
+│                              目录、中键部署
+├── ibus_state.py              widget 背后的状态 helper。由一个「leader」
+│                              实例连上 IBus daemon 的私有总线，跟踪
+│                              Rime InputMode 属性与全局引擎，通过 UNIX
+│                              socket 提供 toggle/deploy/query，并监视
+│                              colors.toml 重新生成 IBus 主题；其余实例
+│                              以 client 身份镜像状态
+├── install.sh                 安装／卸载程序：软件包、编译 shim、wrapper、
+│                              环境变量、Hyprland 区块、主题 hook、菜单
+│                              覆盖；被修改的文件都会备份
+├── assets/
+│   ├── ibus-low-latency.c     ibus-ui-gtk3 用的 shim：把候选面板 100ms 的
+│   │                          debounce 计时器压到
+│   │                          PANEL_WAYLAND_DEBOUNCE_MS（5ms）
+│   ├── ibus-rime-no-bg.c      ibus-engine-rime 用的 shim：把 ibus-rime
+│   │                          硬编码的预编辑／候选颜色换成当前主题的
+│   │                          preedit-bg／preedit-fg／candidate-fg 映射
+│   ├── ibus-candidate-round.c ibus-ui-gtk3 用的 shim：用 CSS 画出高亮候选
+│   │                          的圆角边框、为标签／编号添加 style class、
+│   │                          应用 selected-fg 文字颜色，并在主题变更时
+│   │                          热重载 gtk.css
+│   ├── update-ibus-theme.py   从当前 colors.toml 生成 Omarchy-IBus GTK3
+│   │                          主题（浅色＋HSL 反相深色），并写入 shim
+│   │                          读取的颜色映射文件
+│   └── ibus-rime-ctl.py       安装为 ~/.local/bin/ibus-rime-ctl；向运行中
+│                              的 helper 发送 toggle|deploy|query，或整体
+│                              重启 IBus 栈
+├── i18n/                      widget 字符串：en.json、zh-TW.json、zh-CN.json
+├── README.md / README.zh-TW.md / README.zh-CN.md
+├── preview.png                上架用截图
+├── MARKETPLACE_SUBMISSION.md  日后上架 plugins.omarchy.org 的草稿
+├── LICENSE                    MIT
+└── .gitignore                 忽略 *.so 与 __pycache__/
+```
+
+仓库之外、由 `install.sh` 创建的文件：
+
+```
+~/.local/lib/ibus-*.so                              三个编译好的 shim
+~/.local/bin/ibus、ibus-setup                       预加载 shim 的 wrapper
+~/.local/bin/ibus-rime-ctl                          控制命令
+~/.local/share/themes/Omarchy-IBus/                 生成的 GTK3 主题：
+│   gtk-3.0/gtk.css（当前生效）、gtk-light.css、gtk-dark.css
+│   preedit-bg/fg、candidate-bg/fg/border、selected-*、number-*、mode
+~/.config/omarchy/hooks/theme-set.d/50-ibus-theme   切换 Omarchy 主题时重新
+│                                                    生成 IBus 主题
+~/.config/omarchy/plugins/copy0401.ibus-rime/       启用的插件副本
+$XDG_RUNTIME_DIR/copy0401-ibus-rime.sock            helper 控制 socket
+```
+
 ## 功能
 
 - bar 状态图标：Rime 中文模式显示 **ㄓ**、Rime ASCII 模式显示 **Ａ**；IBus 未运行或 Rime 部署中显示 **…**。

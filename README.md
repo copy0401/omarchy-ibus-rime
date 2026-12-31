@@ -12,6 +12,67 @@ An Omarchy / Hyprland integration for IBus and ibus-rime. It includes a bar widg
 
 > The plugin has not been submitted to plugins.omarchy.org. This repository is being prepared for a future listing; no submission has been created.
 
+## Repository layout
+
+```
+omarchy-ibus-rime/
+├── manifest.json              Omarchy plugin manifest (ID copy0401.ibus-rime,
+│                              bar-widget entry point → BarWidget.qml)
+├── BarWidget.qml              Bar widget: draws ㄓ / Ａ / … from the helper's
+│                              {"connected":bool,"mode":str} JSON lines; left
+│                              click toggles, right click opens the Rime user
+│                              directory, middle click deploys
+├── ibus_state.py              State helper behind the widget. One "leader"
+│                              instance connects to the IBus daemon's private
+│                              bus, tracks the Rime InputMode property and the
+│                              global engine, serves toggle/deploy/query over
+│                              a UNIX socket, and watches colors.toml to
+│                              regenerate the IBus theme; further instances
+│                              mirror it as clients
+├── install.sh                 Installer/uninstaller: packages, shim build,
+│                              wrappers, env vars, Hyprland blocks, theme hook,
+│                              menu override; backs up edited files
+├── assets/
+│   ├── ibus-low-latency.c     Shim for ibus-ui-gtk3: clamps the 100 ms
+│   │                          candidate-panel debounce timers to
+│   │                          PANEL_WAYLAND_DEBOUNCE_MS (5 ms)
+│   ├── ibus-rime-no-bg.c      Shim for ibus-engine-rime: swaps ibus-rime's
+│   │                          hard-coded preedit/candidate colours for the
+│   │                          active theme's preedit-bg / preedit-fg /
+│   │                          candidate-fg mappings
+│   ├── ibus-candidate-round.c Shim for ibus-ui-gtk3: rounded CSS highlight for
+│   │                          the selected candidate, class tagging for
+│   │                          labels/numbers, selected-fg text colour, and
+│   │                          gtk.css hot reload on theme changes
+│   ├── update-ibus-theme.py   Generates the Omarchy-IBus GTK3 theme from the
+│   │                          active colors.toml (light + inverted dark) and
+│   │                          writes the colour mapping files the shims read
+│   └── ibus-rime-ctl.py       Installed as ~/.local/bin/ibus-rime-ctl;
+│                              toggle|deploy|query the running helper, or
+│                              restart the whole IBus stack
+├── i18n/                      Widget strings: en.json, zh-TW.json, zh-CN.json
+├── README.md / README.zh-TW.md / README.zh-CN.md
+├── preview.png                Marketplace screenshot
+├── MARKETPLACE_SUBMISSION.md  Draft for a future plugins.omarchy.org issue
+├── LICENSE                    MIT
+└── .gitignore                 Ignores *.so and __pycache__/
+```
+
+Files installed outside the repository (created by `install.sh`):
+
+```
+~/.local/lib/ibus-*.so                              the three compiled shims
+~/.local/bin/ibus, ibus-setup                       wrappers preloading the shims
+~/.local/bin/ibus-rime-ctl                          control command
+~/.local/share/themes/Omarchy-IBus/                 generated GTK3 theme:
+│   gtk-3.0/gtk.css (active), gtk-light.css, gtk-dark.css
+│   preedit-bg/fg, candidate-bg/fg/border, selected-*, number-*, mode
+~/.config/omarchy/hooks/theme-set.d/50-ibus-theme   regenerates the theme on
+│                                                    Omarchy theme switches
+~/.config/omarchy/plugins/copy0401.ibus-rime/       the enabled plugin copy
+$XDG_RUNTIME_DIR/copy0401-ibus-rime.sock            helper control socket
+```
+
 ## Features
 
 - Bar state indicator: **ㄓ** for Rime Chinese mode, **Ａ** for Rime ASCII mode, and **…** while IBus is unavailable or Rime is deploying.
