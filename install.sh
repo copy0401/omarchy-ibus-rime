@@ -159,12 +159,20 @@ remove_fcitx5() {
 }
 
 install_shims() {
-  say "Installing wrappers and control command"
+  say "Building the low-latency shim and wrappers"
+
+  mkdir -p "$SHIM_DIR"
+  cc -shared -fPIC -O2 -Wall -Wextra \
+    -o "$SHIM_DIR/ibus-low-latency.so" "$HERE/assets/ibus-low-latency.c" -ldl
 
   mkdir -p "$BIN_DIR"
   backup_file "$BIN_DIR/ibus"
   cat > "$BIN_DIR/ibus" <<'EOF'
 #!/bin/sh
+# Latency wrapper: preload the low-latency shim so the IBus GTK3 Wayland
+# candidate panel uses a 5ms debounce instead of the stock 100ms.
+SHIM="$HOME/.local/lib/ibus-low-latency.so"
+[ -f "$SHIM" ] && export LD_PRELOAD="$SHIM${LD_PRELOAD:+:$LD_PRELOAD}"
 exec /usr/bin/ibus "$@"
 EOF
   chmod +x "$BIN_DIR/ibus"
@@ -502,6 +510,7 @@ if [ "$UNINSTALL" = 1 ]; then
 fi
 
 [ -f "$HERE/assets/ibus-rime-ctl.py" ] || die "Run install.sh from the plugin folder"
+command -v cc >/dev/null 2>&1 || die "cc is required to build the ibus-low-latency shim"
 
 confirm_install
 

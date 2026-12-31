@@ -6,10 +6,13 @@
 **插件 ID：** `copy0401.ibus-rime`
 
 Omarchy／Hyprland 的 IBus + ibus-rime 整合：Rime 中文／ASCII 狀態的 bar widget、
-輸入法環境安裝程式。**不含**候選視窗主題與 LD_PRELOAD shim——候選視窗使用
-ibus-ui-gtk3 的 GTK 預設外觀，中文輸入功能完全不受影響。
+輸入法環境安裝程式。**不含**候選視窗主題——候選視窗使用 GTK 預設外觀。另含一個
+可選的低延遲 shim（`ibus-low-latency`）：把 IBus GTK3 Wayland 候選面板的
+100ms debounce 壓到 5ms，讓候選視窗在按下第一個鍵後立刻出現；若曾看到中間狀態
+閃動，把 `~/.local/bin/ibus` 裡的 preload 拿掉即可。無論有無 shim，中文輸入
+完全不受影響。
 
-> `dev` 分支為精簡版；`main` 分支仍保留主題與 shim 功能。
+> `dev` 分支為精簡版；`main` 分支保留完整主題與 shim 功能。
 
 ## 檔案結構
 
@@ -24,8 +27,12 @@ omarchy-ibus-rime/
 ├── install.sh               安裝／移除：套件、wrapper、環境變數、Hyprland 區塊、
 │                            選單覆寫；修改過的檔案會備份
 ├── assets/
-│   └── ibus-rime-ctl.py     安裝為 ~/.local/bin/ibus-rime-ctl；對 helper 下
-│                            toggle|deploy|query，或重啟 IBus 堆疊
+│   ├── ibus-rime-ctl.py     安裝為 ~/.local/bin/ibus-rime-ctl；對 helper 下
+│   │                        toggle|deploy|query，或重啟 IBus 堆疊
+│   └── ibus-low-latency.c   可選 LD_PRELOAD shim，編譯到 ~/.local/lib 並由
+│                            ~/.local/bin/ibus 預載：把候選面板 100ms 的
+│                            debounce 計時器（ui/gtk3/candidatepanel.vala）
+│                            壓到 5ms
 ├── i18n/                    widget 字串：en.json、zh-TW.json、zh-CN.json
 ├── README.md / README.zh-TW.md / README.zh-CN.md
 ├── preview.png              上架用截圖
@@ -38,8 +45,9 @@ omarchy-ibus-rime/
 
 ```
 ~/.local/bin/ibus-rime-ctl                          控制指令
-~/.local/bin/ibus                                   直接轉呼 /usr/bin/ibus 的 wrapper
+~/.local/bin/ibus                                   預載低延遲 shim 的 wrapper
 ~/.local/bin/ibus-setup                             強制用系統 python 的 wrapper
+~/.local/lib/ibus-low-latency.so                    編譯後的低延遲 shim
 ~/.config/omarchy/plugins/copy0401.ibus-rime/       啟用的插件副本
 $XDG_RUNTIME_DIR/copy0401-ibus-rime.sock            helper 控制 socket
 ```
@@ -58,6 +66,7 @@ $XDG_RUNTIME_DIR/copy0401-ibus-rime.sock            helper 控制 socket
 - Omarchy 4.5／4.6+（Hyprland、uwsm、Quickshell、`omarchy` CLI）。
 - `ibus`、`ibus-rime`、`librime`、`librime-data`（安裝程式可代裝）。
 - 系統 `/usr/bin/python3` 與 PyGObject（`gi`）。
+- 重建低延遲 shim 需要 `cc`（僅 `-ldl`，不需要 GTK 開發檔）。
 
 ## 安裝
 
@@ -81,7 +90,7 @@ RIME_VERTICAL=0 ./install.sh      # 橫向候選
 ## 安裝程式會修改的項目
 
 - `~/.config/omarchy/plugins/copy0401.ibus-rime/` 與 Omarchy shell 插件設定。
-- `~/.local/bin/ibus`、`ibus-setup`、`ibus-rime-ctl`。
+- `~/.local/bin/ibus`（預載 shim 的 wrapper）、`ibus-setup`、`ibus-rime-ctl`。
 - Hyprland autostart、視窗規則、`Super+I` 綁定；uwsm 環境變數；`/etc/environment.d/99-ibus.conf`（權限允許時）。
 - `~/.config/ibus/rime/ibus_rime.custom.yaml`（直向候選）。
 

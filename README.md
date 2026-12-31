@@ -7,9 +7,12 @@
 
 An Omarchy / Hyprland integration for IBus and ibus-rime: a bar widget for
 Rime's Chinese/ASCII state and an installer for the input-method environment.
-**No** candidate-window theming and **no** LD_PRELOAD shims — the candidate
-window uses the stock GTK appearance of ibus-ui-gtk3, and Chinese input is
-completely unaffected.
+**No** candidate-window theming — the candidate window follows the stock GTK
+appearance. One optional latency shim (`ibus-low-latency`) clamps the IBus
+GTK3 Wayland candidate-panel debounce from 100 ms to 5 ms so the popup appears
+right after the first keypress; remove the preload from `~/.local/bin/ibus`
+if you ever see intermediate-state flicker. Chinese input is completely
+unaffected either way.
 
 > `dev` is the slimmed-down branch; `main` keeps the theming and shim features.
 
@@ -30,9 +33,13 @@ omarchy-ibus-rime/
 │                            vars, Hyprland blocks, menu override; backs up
 │                            edited files
 ├── assets/
-│   └── ibus-rime-ctl.py     Installed as ~/.local/bin/ibus-rime-ctl;
-│                            toggle|deploy|query the running helper, or
-│                            restart the whole IBus stack
+│   ├── ibus-rime-ctl.py     Installed as ~/.local/bin/ibus-rime-ctl;
+│   │                        toggle|deploy|query the running helper, or
+│   │                        restart the whole IBus stack
+│   └── ibus-low-latency.c   Optional LD_PRELOAD shim, built to
+│                            ~/.local/lib and preloaded by ~/.local/bin/ibus:
+│                            clamps the 100 ms candidate-panel debounce
+│                            timers (ui/gtk3/candidatepanel.vala) to 5 ms
 ├── i18n/                    Widget strings: en.json, zh-TW.json, zh-CN.json
 ├── README.md / README.zh-TW.md / README.zh-CN.md
 ├── preview.png              Marketplace screenshot
@@ -65,6 +72,7 @@ $XDG_RUNTIME_DIR/copy0401-ibus-rime.sock            helper control socket
 - Omarchy 4.5 / 4.6+ (Hyprland, uwsm, Quickshell, the `omarchy` CLI).
 - `ibus`, `ibus-rime`, `librime`, `librime-data` (the installer can add them).
 - System `/usr/bin/python3` with PyGObject (`gi`).
+- To rebuild the latency shim: `cc` (dev files not needed; `-ldl` only).
 
 ## Install
 
@@ -88,7 +96,7 @@ RIME_VERTICAL=0 ./install.sh      # horizontal candidates
 ## What the installer changes
 
 - `~/.config/omarchy/plugins/copy0401.ibus-rime/` and the Omarchy shell plugin/bar configuration.
-- `~/.local/bin/ibus`, `ibus-setup`, `ibus-rime-ctl`.
+- `~/.local/bin/ibus` (preload wrapper), `ibus-setup`, `ibus-rime-ctl`.
 - Hyprland autostart, window rules, the `Super+I` binding; uwsm env vars; `/etc/environment.d/99-ibus.conf` when permissions allow.
 - `~/.config/ibus/rime/ibus_rime.custom.yaml` (vertical candidates).
 
